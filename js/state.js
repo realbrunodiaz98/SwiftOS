@@ -23,10 +23,10 @@ export const WRAP_OPTIONS = [
 ];
 
 export const RIM_OPTIONS = [
-  { id: 'silver', name: 'Plata', color: '#c7d0dc', metalness: 0.82, roughness: 0.24 },
-  { id: 'black', name: 'Negro', color: '#17191f', metalness: 0.55, roughness: 0.30 },
-  { id: 'bronze', name: 'Bronce', color: '#9c7344', metalness: 0.78, roughness: 0.28 },
-  { id: 'chrome', name: 'Cromo', color: '#edf3fc', metalness: 1.0, roughness: 0.06 }
+  { id: 'silver', name: 'Plata', color: '#d8e0ec', metalness: 0.78, roughness: 0.22 },
+  { id: 'black', name: 'Negro', color: '#505868', metalness: 0.55, roughness: 0.28 },
+  { id: 'bronze', name: 'Bronce', color: '#b88b54', metalness: 0.75, roughness: 0.26 },
+  { id: 'chrome', name: 'Cromo', color: '#f4f8ff', metalness: 0.96, roughness: 0.08 }
 ];
 
 // Default K12B (2015 Suzuki Swift 1.2) Preventive Maintenance Schedule

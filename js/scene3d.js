@@ -11,9 +11,9 @@ export class SwiftScene3D {
     this.disposed = false;
 
     // Camera orbit angles (radians)
-    this.targetAzimuth = -0.58; // Rear 3/4 showcase angle
-    this.targetPolar = 1.24;
-    this.targetDist = 5.25;
+    this.targetAzimuth = -0.56; // Rear 3/4 showcase angle
+    this.targetPolar = 1.25;
+    this.targetDist = 6.75;
 
     this.azimuth = this.targetAzimuth;
     this.polar = this.targetPolar;
@@ -22,6 +22,8 @@ export class SwiftScene3D {
     this.isDragging = false;
     this.lastPointerX = 0;
     this.lastPointerY = 0;
+    this.pinchStartDist = null;
+    this.pinchStartCamDist = null;
     this.velAzimuth = 0;
     this.velPolar = 0;
 
@@ -65,9 +67,9 @@ export class SwiftScene3D {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x07090d);
-    this.scene.fog = new THREE.FogExp2(0x07090d, 0.042);
+    this.scene.fog = new THREE.Fog(0x07090d, 11, 34);
 
-    this.camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 120);
+    this.camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 140);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -194,47 +196,104 @@ export class SwiftScene3D {
   }
 
   buildHighway() {
+    // Seamless Tesla-style infinite dark floor that fades smoothly into #07090d horizon (no hard cut!)
+    const floorCanvas = document.createElement('canvas');
+    floorCanvas.width = 512;
+    floorCanvas.height = 512;
+    const fctx = floorCanvas.getContext('2d');
+    fctx.fillStyle = '#07090d';
+    fctx.fillRect(0, 0, 512, 512);
+    const fgrad = fctx.createRadialGradient(256, 256, 16, 256, 256, 240);
+    fgrad.addColorStop(0, '#19202e');
+    fgrad.addColorStop(0.28, '#111621');
+    fgrad.addColorStop(0.62, '#0a0d14');
+    fgrad.addColorStop(1, '#07090d');
+    fctx.fillStyle = fgrad;
+    fctx.fillRect(0, 0, 512, 512);
+
+    const floorTex = new THREE.CanvasTexture(floorCanvas);
+    floorTex.colorSpace = THREE.SRGBColorSpace;
+
     const roadMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0e14,
-      roughness: 0.82,
-      metalness: 0.16
+      map: floorTex,
+      roughness: 0.78,
+      metalness: 0.14
     });
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(42, 120), roadMat);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), roadMat);
     road.rotation.x = -Math.PI / 2;
     this.scene.add(road);
 
+    // Subtle soft-edged Tesla lane boundaries (faded at both ends so they never look cut off)
+    const lineCanvas = document.createElement('canvas');
+    lineCanvas.width = 16;
+    lineCanvas.height = 512;
+    const lctx = lineCanvas.getContext('2d');
+    const lgrad = lctx.createLinearGradient(0, 0, 0, 512);
+    lgrad.addColorStop(0, 'rgba(96, 122, 166, 0)');
+    lgrad.addColorStop(0.25, 'rgba(96, 122, 166, 0.55)');
+    lgrad.addColorStop(0.5, 'rgba(130, 160, 210, 0.75)');
+    lgrad.addColorStop(0.75, 'rgba(96, 122, 166, 0.55)');
+    lgrad.addColorStop(1, 'rgba(96, 122, 166, 0)');
+    lctx.fillStyle = lgrad;
+    lctx.fillRect(0, 0, 16, 512);
+
+    const laneLineTex = new THREE.CanvasTexture(lineCanvas);
     const laneLineMat = new THREE.MeshBasicMaterial({
-      color: 0x3b485e,
+      map: laneLineTex,
       transparent: true,
-      opacity: 0.56
+      depthWrite: false
     });
-    const laneGeo = new THREE.PlaneGeometry(0.06, 95);
+    const laneGeo = new THREE.PlaneGeometry(0.055, 56);
 
     const leftLane = new THREE.Mesh(laneGeo, laneLineMat);
     leftLane.rotation.x = -Math.PI / 2;
-    leftLane.position.set(-1.58, 0.005, 0);
+    leftLane.position.set(-1.55, 0.005, 0);
     this.scene.add(leftLane);
 
     const rightLane = new THREE.Mesh(laneGeo, laneLineMat);
     rightLane.rotation.x = -Math.PI / 2;
-    rightLane.position.set(1.58, 0.005, 0);
+    rightLane.position.set(1.55, 0.005, 0);
     this.scene.add(rightLane);
 
-    const dashGeo = new THREE.PlaneGeometry(0.055, 2.2);
+    // Subtle studio center spotlight ring under the Swift
+    const padCanvas = document.createElement('canvas');
+    padCanvas.width = 256;
+    padCanvas.height = 256;
+    const pctx = padCanvas.getContext('2d');
+    const pgrad = pctx.createRadialGradient(128, 128, 18, 128, 128, 126);
+    pgrad.addColorStop(0, 'rgba(148, 180, 230, 0.12)');
+    pgrad.addColorStop(0.55, 'rgba(90, 120, 175, 0.05)');
+    pgrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    pctx.fillStyle = pgrad;
+    pctx.fillRect(0, 0, 256, 256);
+
+    const studioPad = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.8, 8.8),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(padCanvas),
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    studioPad.rotation.x = -Math.PI / 2;
+    studioPad.position.set(0, 0.003, 0);
+    this.scene.add(studioPad);
+
+    const dashGeo = new THREE.PlaneGeometry(0.05, 2.0);
     const dashMat = new THREE.MeshBasicMaterial({
-      color: 0x2c374c,
+      color: 0x384760,
       transparent: true,
-      opacity: 0.52
+      opacity: 0.42
     });
-    const centerTickGeo = new THREE.PlaneGeometry(0.03, 1.2);
+    const centerTickGeo = new THREE.PlaneGeometry(0.025, 1.0);
     const centerTickMat = new THREE.MeshBasicMaterial({
-      color: 0x263246,
+      color: 0x2c3a50,
       transparent: true,
-      opacity: 0.24
+      opacity: 0.18
     });
 
     this.laneDashes = [];
-    for (let i = -8; i <= 12; i++) {
+    for (let i = -6; i <= 8; i++) {
       const z = i * 5.2;
       const dL = new THREE.Mesh(dashGeo, dashMat);
       dL.rotation.x = -Math.PI / 2;
@@ -455,12 +514,13 @@ export class SwiftScene3D {
           return;
         }
 
-        // D. HEADLIGHTS / GRILLE ACCENT
+        // D. HEADLIGHTS / GRILLE ACCENT (clean natural glass/chrome finish)
         if (meshName.includes('headlight') || matName === 'new_material_4_d1') {
           const mat = obj.material.clone();
-          mat.emissive = new THREE.Color(0xdbeeff);
-          mat.emissiveIntensity = 0.35;
-          mat.roughness = 0.12;
+          mat.emissive = new THREE.Color(0xcde2ff);
+          mat.emissiveIntensity = 0.08;
+          mat.roughness = 0.14;
+          mat.metalness = 0.2;
           obj.material = mat;
           return;
         }
@@ -511,13 +571,13 @@ export class SwiftScene3D {
   }
 
   prepareBodyMeshForToybox(mesh, carBox, carSize) {
-    let geo = mesh.geometry;
-    if (geo.index) {
-      geo = geo.toNonIndexed();
-    } else {
-      geo = geo.clone();
+    // Keep original smooth vertex normals intact BEFORE converting to non-indexed
+    // (avoiding computeVertexNormals() after toNonIndexed() eliminates triangle faceting!)
+    let srcGeo = mesh.geometry;
+    if (!srcGeo.attributes.normal) {
+      srcGeo.computeVertexNormals();
     }
-    geo.computeVertexNormals();
+    const geo = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
 
     mesh.updateWorldMatrix(true, false);
     const matWorld = mesh.matrixWorld;
@@ -636,16 +696,16 @@ export class SwiftScene3D {
 
   addRearLicensePlate(carBox, carSize) {
     this.plateCanvas = document.createElement('canvas');
-    this.plateCanvas.width = 256;
-    this.plateCanvas.height = 128;
+    this.plateCanvas.width = 512;
+    this.plateCanvas.height = 176;
     this.plateTexture = new THREE.CanvasTexture(this.plateCanvas);
     this.plateTexture.colorSpace = THREE.SRGBColorSpace;
 
     const plateMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.36, 0.18),
-      new THREE.MeshBasicMaterial({ map: this.plateTexture })
+      new THREE.PlaneGeometry(0.42, 0.145),
+      new THREE.MeshBasicMaterial({ map: this.plateTexture, transparent: true })
     );
-    plateMesh.position.set(0, carBox.min.y + carSize.y * 0.28, carBox.min.z - 0.015);
+    plateMesh.position.set(0, carBox.min.y + carSize.y * 0.24, carBox.min.z - 0.012);
     plateMesh.rotation.y = Math.PI;
     this.carGroup.add(plateMesh);
     this.updatePlateTexture(state.toybox.plate);
@@ -762,26 +822,40 @@ export class SwiftScene3D {
   updatePlateTexture(text) {
     if (!this.plateCanvas || !this.plateTexture) return;
     const ctx = this.plateCanvas.getContext('2d');
-    ctx.fillStyle = '#edf1f7';
-    ctx.fillRect(0, 0, 256, 128);
+    const w = this.plateCanvas.width;
+    const h = this.plateCanvas.height;
+    ctx.clearRect(0, 0, w, h);
 
-    ctx.fillStyle = '#2b82c9';
-    ctx.fillRect(0, 0, 256, 26);
+    // Sleek dark stealth rounded plate (Tesla-inspired minimal look)
+    const r = 22;
+    ctx.beginPath();
+    ctx.moveTo(r, 4);
+    ctx.lineTo(w - r, 4);
+    ctx.quadraticCurveTo(w - 4, 4, w - 4, r);
+    ctx.lineTo(w - 4, h - r);
+    ctx.quadraticCurveTo(w - 4, h - 4, w - r, h - 4);
+    ctx.lineTo(r, h - 4);
+    ctx.quadraticCurveTo(4, h - 4, 4, h - r);
+    ctx.lineTo(4, r);
+    ctx.quadraticCurveTo(4, 4, r, 4);
+    ctx.closePath();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 15px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('GUATEMALA', 128, 18);
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#171b24');
+    grad.addColorStop(1, '#0b0d12');
+    ctx.fillStyle = grad;
+    ctx.fill();
 
-    ctx.strokeStyle = '#1d2430';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(4, 4, 248, 120);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
 
-    ctx.fillStyle = '#0f131a';
-    ctx.font = 'bold 48px ui-monospace, SFMono-Regular, monospace';
+    const label = (text || 'SWIFT').trim().toUpperCase().slice(0, 9);
+    ctx.fillStyle = '#e8edf6';
+    ctx.font = '600 72px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText((text || 'P-SWIFT').toUpperCase().slice(0, 9), 128, 78);
+    ctx.fillText(label, w / 2, h / 2 + 3);
 
     this.plateTexture.needsUpdate = true;
   }
@@ -869,12 +943,12 @@ export class SwiftScene3D {
   resetCamera() {
     if (state.live.driving) {
       this.targetAzimuth = -0.30;
-      this.targetPolar = 1.27;
-      this.targetDist = 5.0;
+      this.targetPolar = 1.26;
+      this.targetDist = 6.45;
     } else {
-      this.targetAzimuth = -0.58;
-      this.targetPolar = 1.24;
-      this.targetDist = 5.25;
+      this.targetAzimuth = -0.56;
+      this.targetPolar = 1.25;
+      this.targetDist = 6.75;
     }
     this.velAzimuth = 0;
     this.velPolar = 0;
@@ -883,8 +957,20 @@ export class SwiftScene3D {
   attachPointerControls() {
     const dom = this.renderer.domElement;
 
+    const getPinchDist = (touches) => {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    };
+
     const onDown = (e) => {
       if (state.live.driving) return;
+      if (e.touches && e.touches.length === 2) {
+        this.isDragging = false;
+        this.pinchStartDist = getPinchDist(e.touches);
+        this.pinchStartCamDist = this.targetDist;
+        return;
+      }
       this.isDragging = true;
       const pt = e.touches ? e.touches[0] : e;
       this.lastPointerX = pt.clientX;
@@ -894,26 +980,46 @@ export class SwiftScene3D {
     };
 
     const onMove = (e) => {
-      if (!this.isDragging || state.live.driving) return;
+      if (state.live.driving) return;
+      if (e.touches && e.touches.length === 2 && this.pinchStartDist) {
+        const cur = getPinchDist(e.touches);
+        const ratio = this.pinchStartDist / Math.max(10, cur);
+        this.targetDist = Math.max(4.4, Math.min(10.5, this.pinchStartCamDist * ratio));
+        return;
+      }
+      if (!this.isDragging) return;
       const pt = e.touches ? e.touches[0] : e;
       const dx = pt.clientX - this.lastPointerX;
       const dy = pt.clientY - this.lastPointerY;
       this.lastPointerX = pt.clientX;
       this.lastPointerY = pt.clientY;
 
-      this.velAzimuth = -dx * 0.0085;
+      // Natural Tesla-style drag: swipe right spins the car right!
+      this.velAzimuth = dx * 0.0085;
       this.velPolar = -dy * 0.0055;
       this.targetAzimuth += this.velAzimuth;
       this.targetPolar = Math.max(0.52, Math.min(1.44, this.targetPolar + this.velPolar));
     };
 
-    const onUp = () => {
-      this.isDragging = false;
+    const onUp = (e) => {
+      if (!e.touches || e.touches.length < 2) {
+        this.pinchStartDist = null;
+      }
+      if (!e.touches || e.touches.length === 0) {
+        this.isDragging = false;
+      }
+    };
+
+    const onWheel = (e) => {
+      if (state.live.driving) return;
+      e.preventDefault();
+      this.targetDist = Math.max(4.4, Math.min(10.5, this.targetDist + e.deltaY * 0.004));
     };
 
     dom.addEventListener('mousedown', onDown);
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
+    dom.addEventListener('wheel', onWheel, { passive: false });
 
     dom.addEventListener('touchstart', onDown, { passive: true });
     window.addEventListener('touchmove', onMove, { passive: true });
@@ -948,8 +1054,8 @@ export class SwiftScene3D {
       const moveZ = speedMs * dt;
       for (const dash of this.laneDashes) {
         dash.position.z -= moveZ;
-        if (dash.position.z < -42) {
-          dash.position.z += 109.2;
+        if (dash.position.z < -31.2) {
+          dash.position.z += 78.0;
         }
       }
       const dTheta = moveZ / 0.31;
@@ -999,9 +1105,9 @@ export class SwiftScene3D {
 
     // 5. Camera Choreography: Free 360° orbit when STOPPED ↔ Rear 3/4 Model 3 Chase when DRIVING
     if (isDriving) {
-      const chaseAzimuth = -0.28;
-      const chasePolar = 1.27;
-      const chaseDist = 4.95 + Math.min(0.45, speedMs * 0.014);
+      const chaseAzimuth = -0.30;
+      const chasePolar = 1.26;
+      const chaseDist = 6.45 + Math.min(0.55, speedMs * 0.016);
       let diff = ((chaseAzimuth - this.azimuth + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (diff < -Math.PI) diff += Math.PI * 2;
       this.azimuth += diff * Math.min(1, dt * 3.2);
