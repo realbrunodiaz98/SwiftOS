@@ -1,24 +1,25 @@
-/* SwiftOS — Tesla Model 3 Inspired 24/7 Dark Cockpit Theme */
+/* SwiftOS — Tesla Model 3 v12 Full-Bleed Dark Studio Theme */
 
 :root {
-  --bg-deep: #07090d;
-  --bg-panel: #0c0f16;
-  --bg-card: rgba(20, 25, 36, 0.76);
-  --bg-card-hover: rgba(30, 37, 52, 0.85);
-  --border-hairline: rgba(255, 255, 255, 0.08);
+  --bg-deep: #0b0c10;
+  --bg-panel: rgba(18, 20, 27, 0.58);
+  --bg-card: rgba(255, 255, 255, 0.045);
+  --bg-card-hover: rgba(255, 255, 255, 0.08);
+  --border-hairline: rgba(255, 255, 255, 0.085);
   --border-strong: rgba(255, 255, 255, 0.16);
-  --text-primary: #f2f5fa;
-  --text-secondary: #8c98ae;
-  --text-muted: #5a657a;
+  --text-primary: #f4f6fa;
+  --text-secondary: #98a2b3;
+  --text-muted: #667085;
   --accent: #3b82f6;
-  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-soft: rgba(59, 130, 246, 0.18);
   --ok: #22c55e;
-  --ok-soft: rgba(34, 197, 94, 0.14);
+  --ok-soft: rgba(34, 197, 94, 0.15);
   --warn: #f59e0b;
-  --warn-soft: rgba(245, 158, 11, 0.14);
+  --warn-soft: rgba(245, 158, 11, 0.15);
   --danger: #ff2e43;
-  --danger-soft: rgba(255, 46, 67, 0.16);
-  --radius-lg: 18px;
+  --danger-soft: rgba(255, 46, 67, 0.18);
+  --radius-xl: 22px;
+  --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;
   --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -47,26 +48,34 @@ html, body {
   display: none !important;
 }
 
-/* Shell */
+/* Shell — Full-Bleed Canvas Behind Floating Glass UI */
 .app-shell {
-  display: flex;
-  flex-direction: column;
+  position: relative;
   width: 100vw;
   height: 100dvh;
   background: var(--bg-deep);
+  overflow: hidden;
 }
 
-/* Top Bar */
+/* Top Bar — Floating & Seamless (Model 3 v12 style) */
 .top-bar {
-  height: 50px;
-  flex-shrink: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
-  background: rgba(9, 12, 18, 0.92);
-  border-bottom: 1px solid var(--border-hairline);
-  z-index: 20;
+  padding: 0 22px;
+  background: linear-gradient(180deg, rgba(11, 12, 16, 0.78) 0%, rgba(11, 12, 16, 0) 100%);
+  border-bottom: none;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.top-left, .top-right, .top-center {
+  pointer-events: auto;
 }
 
 .top-left, .top-right {
@@ -178,23 +187,22 @@ html, body {
   box-shadow: 0 0 6px var(--accent);
 }
 
-/* Main 60 / 40 Split */
+/* Main Full-Bleed Stage + Floating Glass Overlay */
 .main-split {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 60% 40%;
-  width: 100%;
-}
-
-/* LEFT: 3D Stage */
-.stage-pane {
   position: relative;
   width: 100%;
   height: 100%;
+}
+
+/* FULLSCREEN 3D Stage (fills 100% of screen seamlessly!) */
+.stage-pane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 40%, #101622 0%, #07090d 72%);
-  border-right: 1px solid var(--border-hairline);
+  background: var(--bg-deep);
+  border-right: none;
 }
 
 .canvas-container {
@@ -213,13 +221,13 @@ html, body {
 
 .stage-hud-top {
   position: absolute;
-  top: 20px;
+  top: 60px;
   left: 24px;
   display: flex;
   align-items: flex-start;
   gap: 18px;
   pointer-events: none;
-  z-index: 5;
+  z-index: 10;
 }
 
 .hud-speed-block {
@@ -274,8 +282,9 @@ html, body {
 
 .brake-pill {
   position: absolute;
-  top: 22px;
-  right: 22px;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-80%);
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -287,8 +296,8 @@ html, body {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
-  backdrop-filter: blur(8px);
-  z-index: 5;
+  backdrop-filter: blur(12px);
+  z-index: 10;
 }
 
 .brake-dot {
@@ -301,14 +310,15 @@ html, body {
 
 .stage-hud-bottom {
   position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 16px;
+  left: 24px;
+  right: calc(38% + 28px);
+  bottom: 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   pointer-events: none;
-  z-index: 5;
+  z-index: 10;
+  transition: right 0.35s ease;
 }
 
 .camera-hint {
@@ -383,13 +393,30 @@ html, body {
   max-width: 360px;
 }
 
-/* RIGHT: Side Pane */
+/* RIGHT: Floating Frosted Glass Panel (No hard split line!) */
 .side-pane {
+  position: absolute;
+  top: 56px;
+  right: 16px;
+  bottom: 16px;
+  width: min(38%, 455px);
   display: flex;
   flex-direction: column;
   min-height: 0;
   background: var(--bg-panel);
-  position: relative;
+  backdrop-filter: blur(26px) saturate(135%);
+  -webkit-backdrop-filter: blur(26px) saturate(135%);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  z-index: 15;
+  transition: width 0.35s ease, background 0.35s ease, border-color 0.35s ease;
+}
+
+.mode-driving .side-pane {
+  width: min(33%, 390px);
+  background: rgba(15, 17, 23, 0.48);
 }
 
 .panel-view {
@@ -399,10 +426,10 @@ html, body {
   min-height: 0;
 }
 
-/* DRIVING MODE (Auto-Simplified) */
+/* DRIVING MODE (Auto-Simplified Floating Cards) */
 #view-driving {
-  padding: 18px 20px;
-  gap: 14px;
+  padding: 16px 18px;
+  gap: 12px;
   justify-content: space-between;
 }
 
@@ -1205,14 +1232,14 @@ html, body {
   gap: 8px;
 }
 
-/* Bottom Panel Dock (Stopped Mode) */
+/* Bottom Panel Dock (Floating Glass Footer inside Card) */
 .panel-dock {
-  height: 60px;
+  height: 58px;
   flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   border-top: 1px solid var(--border-hairline);
-  background: rgba(9, 12, 18, 0.96);
+  background: rgba(12, 14, 20, 0.55);
   padding: 6px 10px;
   gap: 8px;
 }
@@ -1263,13 +1290,17 @@ html, body {
 
 /* Portrait / Narrow fallback if user tests on phone or narrow window */
 @media (max-width: 820px) {
-  .main-split {
-    grid-template-columns: 1fr;
-    grid-template-rows: 46% 54%;
+  .side-pane, .mode-driving .side-pane {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    height: 48%;
   }
-  .stage-pane {
-    border-right: none;
-    border-bottom: 1px solid var(--border-hairline);
+  .stage-hud-bottom {
+    right: 20px;
+    bottom: calc(48% + 22px);
   }
   .hud-speed-val {
     font-size: 42px;

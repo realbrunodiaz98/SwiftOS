@@ -1,8 +1,9 @@
-// SwiftOS 3D Engine — Real Suzuki Swift 3D Model (GLB) + Toybox Paint/Wraps + Model 3 Lane
+// SwiftOS 3D Engine — Tesla Model 3 v12 Studio Stage + Real Suzuki Swift (GLB)
 import { state, RIM_OPTIONS } from './state.js';
 
 let THREE = null;
 let GLTFLoader = null;
+let Reflector = null;
 
 export class SwiftScene3D {
   constructor(container) {
@@ -29,6 +30,7 @@ export class SwiftScene3D {
 
     this.chameleonPhase = 0;
     this.brakeGlowCurrent = 0;
+    this.laneOpacityCurrent = 0;
     this.clockLast = performance.now();
 
     // Mesh & material references
@@ -41,6 +43,9 @@ export class SwiftScene3D {
     this.brakeHalos = [];
     this.brakeRoadLight = null;
     this.brakeRoadGlowMesh = null;
+    this.studioAuraSprite = null;
+    this.laneGroup = null;
+    this.laneFadeMaterials = [];
     this.wheels = []; // { node, spinDir }
     this.laneDashes = [];
     this.plateTexture = null;
@@ -56,20 +61,27 @@ export class SwiftScene3D {
       THREE = await import('three');
       const loaderMod = await import('three/addons/loaders/GLTFLoader.js');
       GLTFLoader = loaderMod.GLTFLoader;
+      try {
+        const reflMod = await import('three/addons/objects/Reflector.js');
+        Reflector = reflMod.Reflector;
+      } catch (e) {
+        console.warn('[SwiftOS 3D] Reflector optional fallback:', e);
+      }
     } catch (err) {
       console.warn('[SwiftOS 3D] Three.js unavailable:', err);
       this.renderOfflineFallback('Abre SwiftOS una vez con internet para guardar el motor 3D offline.');
       return;
     }
 
-    const width = this.container.clientWidth || 720;
-    const height = this.container.clientHeight || 540;
+    const width = this.container.clientWidth || 1280;
+    const height = this.container.clientHeight || 720;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x07090d);
-    this.scene.fog = new THREE.Fog(0x07090d, 11, 34);
+    this.scene.background = new THREE.Color(0x0b0c10);
+    this.scene.fog = new THREE.Fog(0x0b0c10, 14, 38);
 
-    this.camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 140);
+    this.applyCameraFrameOffset(width, height);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -87,11 +99,12 @@ export class SwiftScene3D {
 
     this.buildStudioEnvironment();
     this.buildLighting();
-    this.buildHighway();
+    this.buildStudioFloorAndLanes();
 
     this.carGroup = new THREE.Group();
     this.scene.add(this.carGroup);
-    this.addUnderCarShadow();
+    this.addGroundContactShadow();
+    this.addStudioBackdropAura();
 
     // Shared Toybox PBR materials
     this.bodyMaterial = new THREE.MeshPhysicalMaterial({
@@ -195,45 +208,63 @@ export class SwiftScene3D {
     this.scene.add(this.brakeRoadLight);
   }
 
-  buildHighway() {
-    // Seamless Tesla-style infinite dark floor that fades smoothly into #07090d horizon (no hard cut!)
-    const floorCanvas = document.createElement('canvas');
-    floorCanvas.width = 512;
-    floorCanvas.height = 512;
-    const fctx = floorCanvas.getContext('2d');
-    fctx.fillStyle = '#07090d';
-    fctx.fillRect(0, 0, 512, 512);
-    const fgrad = fctx.createRadialGradient(256, 256, 16, 256, 256, 240);
-    fgrad.addColorStop(0, '#19202e');
-    fgrad.addColorStop(0.28, '#111621');
-    fgrad.addColorStop(0.62, '#0a0d14');
-    fgrad.addColorStop(1, '#07090d');
-    fctx.fillStyle = fgrad;
-    fctx.fillRect(0, 0, 512, 512);
+  buildStudioFloorAndLanes() {
+    // 1. Real glossy dark Tesla-studio floor reflection (Reflector at 512x512 = crisp + fast on tablet!)
+    if (Reflector) {
+      const mirrorGeo = new THREE.PlaneGeometry(18, 18);
+      const reflector = new Reflector(mirrorGeo, {
+        clipBias: 0.003,
+        textureWidth: 512,
+        textureHeight: 512,
+        color: 0x525763
+      });
+      reflector.rotation.x = -Math.PI / 2;
+      reflector.position.y = -0.004;
+      this.scene.add(reflector);
+    }
 
-    const floorTex = new THREE.CanvasTexture(floorCanvas);
-    floorTex.colorSpace = THREE.SRGBColorSpace;
+    // 2. Seamless dark studio veil over the reflector:
+    //    Center lets ~30% subtle car reflection show through; fades smoothly to 100% #0b0c10 (ZERO hard cut!)
+    const veilCanvas = document.createElement('canvas');
+    veilCanvas.width = 512;
+    veilCanvas.height = 512;
+    const vctx = veilCanvas.getContext('2d');
+    const vgrad = vctx.createRadialGradient(256, 256, 20, 256, 256, 240);
+    vgrad.addColorStop(0, 'rgba(11, 12, 16, 0.68)');
+    vgrad.addColorStop(0.28, 'rgba(11, 12, 16, 0.80)');
+    vgrad.addColorStop(0.58, 'rgba(11, 12, 16, 0.96)');
+    vgrad.addColorStop(1, 'rgba(11, 12, 16, 1.0)');
+    vctx.fillStyle = vgrad;
+    vctx.fillRect(0, 0, 512, 512);
 
-    const roadMat = new THREE.MeshStandardMaterial({
-      map: floorTex,
-      roughness: 0.78,
-      metalness: 0.14
-    });
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), roadMat);
-    road.rotation.x = -Math.PI / 2;
-    this.scene.add(road);
+    const veilTex = new THREE.CanvasTexture(veilCanvas);
+    const veilMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(18.5, 18.5),
+      new THREE.MeshBasicMaterial({
+        map: veilTex,
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    veilMesh.rotation.x = -Math.PI / 2;
+    veilMesh.position.y = 0.001;
+    this.scene.add(veilMesh);
 
-    // Subtle soft-edged Tesla lane boundaries (faded at both ends so they never look cut off)
+    // 3. Minimalist translucent highway lane lines — ONLY fade in smoothly while DRIVING!
+    this.laneGroup = new THREE.Group();
+    this.scene.add(this.laneGroup);
+    this.laneFadeMaterials = [];
+
     const lineCanvas = document.createElement('canvas');
     lineCanvas.width = 16;
     lineCanvas.height = 512;
     const lctx = lineCanvas.getContext('2d');
     const lgrad = lctx.createLinearGradient(0, 0, 0, 512);
-    lgrad.addColorStop(0, 'rgba(96, 122, 166, 0)');
-    lgrad.addColorStop(0.25, 'rgba(96, 122, 166, 0.55)');
-    lgrad.addColorStop(0.5, 'rgba(130, 160, 210, 0.75)');
-    lgrad.addColorStop(0.75, 'rgba(96, 122, 166, 0.55)');
-    lgrad.addColorStop(1, 'rgba(96, 122, 166, 0)');
+    lgrad.addColorStop(0, 'rgba(180, 196, 224, 0)');
+    lgrad.addColorStop(0.22, 'rgba(180, 196, 224, 0.42)');
+    lgrad.addColorStop(0.52, 'rgba(220, 232, 250, 0.62)');
+    lgrad.addColorStop(0.80, 'rgba(180, 196, 224, 0.35)');
+    lgrad.addColorStop(1, 'rgba(180, 196, 224, 0)');
     lctx.fillStyle = lgrad;
     lctx.fillRect(0, 0, 16, 512);
 
@@ -241,81 +272,52 @@ export class SwiftScene3D {
     const laneLineMat = new THREE.MeshBasicMaterial({
       map: laneLineTex,
       transparent: true,
+      opacity: 0,
       depthWrite: false
     });
-    const laneGeo = new THREE.PlaneGeometry(0.055, 56);
+    this.laneFadeMaterials.push({ mat: laneLineMat, maxOpacity: 0.72 });
 
+    const laneGeo = new THREE.PlaneGeometry(0.045, 42);
     const leftLane = new THREE.Mesh(laneGeo, laneLineMat);
     leftLane.rotation.x = -Math.PI / 2;
-    leftLane.position.set(-1.55, 0.005, 0);
-    this.scene.add(leftLane);
+    leftLane.position.set(-1.55, 0.006, 0);
+    this.laneGroup.add(leftLane);
 
     const rightLane = new THREE.Mesh(laneGeo, laneLineMat);
     rightLane.rotation.x = -Math.PI / 2;
-    rightLane.position.set(1.55, 0.005, 0);
-    this.scene.add(rightLane);
+    rightLane.position.set(1.55, 0.006, 0);
+    this.laneGroup.add(rightLane);
 
-    // Subtle studio center spotlight ring under the Swift
-    const padCanvas = document.createElement('canvas');
-    padCanvas.width = 256;
-    padCanvas.height = 256;
-    const pctx = padCanvas.getContext('2d');
-    const pgrad = pctx.createRadialGradient(128, 128, 18, 128, 128, 126);
-    pgrad.addColorStop(0, 'rgba(148, 180, 230, 0.12)');
-    pgrad.addColorStop(0.55, 'rgba(90, 120, 175, 0.05)');
-    pgrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    pctx.fillStyle = pgrad;
-    pctx.fillRect(0, 0, 256, 256);
-
-    const studioPad = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.8, 8.8),
-      new THREE.MeshBasicMaterial({
-        map: new THREE.CanvasTexture(padCanvas),
-        transparent: true,
-        depthWrite: false
-      })
-    );
-    studioPad.rotation.x = -Math.PI / 2;
-    studioPad.position.set(0, 0.003, 0);
-    this.scene.add(studioPad);
-
-    const dashGeo = new THREE.PlaneGeometry(0.05, 2.0);
+    // Soft dashed outer markers (fade in only while driving)
+    const dashGeo = new THREE.PlaneGeometry(0.04, 1.8);
     const dashMat = new THREE.MeshBasicMaterial({
-      color: 0x384760,
+      color: 0x8ea2c4,
       transparent: true,
-      opacity: 0.42
+      opacity: 0,
+      depthWrite: false
     });
-    const centerTickGeo = new THREE.PlaneGeometry(0.025, 1.0);
-    const centerTickMat = new THREE.MeshBasicMaterial({
-      color: 0x2c3a50,
-      transparent: true,
-      opacity: 0.18
-    });
+    this.laneFadeMaterials.push({ mat: dashMat, maxOpacity: 0.32 });
 
     this.laneDashes = [];
-    for (let i = -6; i <= 8; i++) {
+    for (let i = -5; i <= 7; i++) {
       const z = i * 5.2;
       const dL = new THREE.Mesh(dashGeo, dashMat);
       dL.rotation.x = -Math.PI / 2;
-      dL.position.set(-4.35, 0.004, z);
-      this.scene.add(dL);
+      dL.position.set(-4.35, 0.005, z);
+      this.laneGroup.add(dL);
 
       const dR = new THREE.Mesh(dashGeo, dashMat);
       dR.rotation.x = -Math.PI / 2;
-      dR.position.set(4.35, 0.004, z);
-      this.scene.add(dR);
+      dR.position.set(4.35, 0.005, z);
+      this.laneGroup.add(dR);
 
-      const dC = new THREE.Mesh(centerTickGeo, centerTickMat);
-      dC.rotation.x = -Math.PI / 2;
-      dC.position.set(0, 0.004, z);
-      this.scene.add(dC);
-
-      this.laneDashes.push(dL, dR, dC);
+      this.laneDashes.push(dL, dR);
     }
 
-    const glowTex = this.createRadialGlowTexture('rgba(255, 32, 52, 0.78)', 'rgba(255, 20, 40, 0.22)');
+    // Soft red brake reflection glow on studio floor behind bumper (stays flat on floor!)
+    const glowTex = this.createRadialGlowTexture('rgba(255, 32, 52, 0.75)', 'rgba(255, 20, 40, 0.20)');
     this.brakeRoadGlowMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.7, 2.4),
+      new THREE.PlaneGeometry(2.8, 2.5),
       new THREE.MeshBasicMaterial({
         map: glowTex,
         transparent: true,
@@ -325,24 +327,26 @@ export class SwiftScene3D {
       })
     );
     this.brakeRoadGlowMesh.rotation.x = -Math.PI / 2;
-    this.brakeRoadGlowMesh.position.set(0, 0.008, -2.55);
+    this.brakeRoadGlowMesh.position.set(0, 0.008, -2.35);
     this.scene.add(this.brakeRoadGlowMesh);
   }
 
-  addUnderCarShadow() {
+  addGroundContactShadow() {
+    // Planted directly on the floor (NOT inside carGroup so slope pitch NEVER tilts/cuts it!)
     const shCanvas = document.createElement('canvas');
-    shCanvas.width = 256;
-    shCanvas.height = 256;
+    shCanvas.width = 512;
+    shCanvas.height = 512;
     const ctx = shCanvas.getContext('2d');
-    const grad = ctx.createRadialGradient(128, 128, 28, 128, 128, 124);
-    grad.addColorStop(0, 'rgba(0,0,0,0.92)');
-    grad.addColorStop(0.65, 'rgba(0,0,0,0.52)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    const grad = ctx.createRadialGradient(256, 256, 30, 256, 256, 220);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+    grad.addColorStop(0.42, 'rgba(0, 0, 0, 0.55)');
+    grad.addColorStop(0.75, 'rgba(0, 0, 0, 0.14)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillRect(0, 0, 512, 512);
 
     const shadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.55, 4.65),
+      new THREE.PlaneGeometry(3.2, 5.4),
       new THREE.MeshBasicMaterial({
         map: new THREE.CanvasTexture(shCanvas),
         transparent: true,
@@ -350,8 +354,37 @@ export class SwiftScene3D {
       })
     );
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.set(0, 0.006, 0);
-    this.carGroup.add(shadowPlane);
+    shadowPlane.position.set(0, 0.004, 0);
+    this.scene.add(shadowPlane);
+  }
+
+  addStudioBackdropAura() {
+    // Signature Tesla Model 3 v12 warm-neutral soft studio halo behind the car!
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(256, 256, 10, 256, 256, 250);
+    g.addColorStop(0, 'rgba(245, 232, 218, 0.24)');
+    g.addColorStop(0.35, 'rgba(210, 206, 212, 0.11)');
+    g.addColorStop(0.68, 'rgba(120, 130, 155, 0.03)');
+    g.addColorStop(1, 'rgba(11, 12, 16, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const tex = new THREE.CanvasTexture(c);
+    this.studioAuraSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false
+      })
+    );
+    this.studioAuraSprite.position.set(0, 1.05, 0);
+    this.studioAuraSprite.scale.set(9.2, 5.2, 1);
+    this.studioAuraSprite.renderOrder = -1;
+    this.scene.add(this.studioAuraSprite);
   }
 
   createRadialGlowTexture(innerRgba, midRgba) {
@@ -1026,11 +1059,24 @@ export class SwiftScene3D {
     window.addEventListener('touchend', onUp);
   }
 
+  applyCameraFrameOffset(w, h) {
+    if (!this.camera) return;
+    // Frame the Swift naturally centered in the open left space beside the floating glass panel!
+    if (w > 820) {
+      const shiftX = Math.round(w * 0.16);
+      this.camera.setViewOffset(w, h, shiftX, 0, w, h);
+    } else {
+      const shiftY = Math.round(h * 0.18);
+      this.camera.setViewOffset(w, h, 0, shiftY, w, h);
+    }
+  }
+
   onResize() {
     if (!this.renderer || !this.camera) return;
-    const w = this.container.clientWidth || 720;
-    const h = this.container.clientHeight || 540;
+    const w = this.container.clientWidth || 1280;
+    const h = this.container.clientHeight || 720;
     this.camera.aspect = w / h;
+    this.applyCameraFrameOffset(w, h);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }
@@ -1049,13 +1095,25 @@ export class SwiftScene3D {
     const isDriving = state.live.driving;
     const isBraking = state.live.braking || state.live.manualBrakeTest;
 
-    // 1. Scroll highway dashes & spin the 4 real Suzuki Swift wheels
+    // 1. Smoothly fade in minimalist highway lane lines ONLY while driving (pure Tesla studio when parked!)
+    const targetLaneOp = isDriving ? 1.0 : 0.0;
+    this.laneOpacityCurrent += (targetLaneOp - this.laneOpacityCurrent) * Math.min(1, dt * 3.5);
+    for (const item of this.laneFadeMaterials) {
+      item.mat.opacity = this.laneOpacityCurrent * item.maxOpacity;
+    }
+    if (this.studioAuraSprite) {
+      // Bright warm studio halo when parked (Model 3 v12 style), softer subtle aura while driving
+      const targetAura = isDriving ? 0.42 : 0.92;
+      this.studioAuraSprite.material.opacity += (targetAura - this.studioAuraSprite.material.opacity) * Math.min(1, dt * 3);
+    }
+
+    // 2. Scroll highway dashes & spin the 4 real Suzuki Swift wheels
     if (speedMs > 0.1) {
       const moveZ = speedMs * dt;
       for (const dash of this.laneDashes) {
         dash.position.z -= moveZ;
-        if (dash.position.z < -31.2) {
-          dash.position.z += 78.0;
+        if (dash.position.z < -26.0) {
+          dash.position.z += 67.6;
         }
       }
       const dTheta = moveZ / 0.31;
@@ -1138,6 +1196,14 @@ export class SwiftScene3D {
 
     this.camera.position.set(camX, Math.max(0.35, camY), camZ);
     this.camera.lookAt(0, lookTargetY, lookTargetZ);
+
+    // Keep the warm Tesla studio halo smoothly behind the Swift from any 360° camera angle!
+    if (this.studioAuraSprite) {
+      const dx = -camX;
+      const dz = lookTargetZ - camZ;
+      const len = Math.hypot(dx, dz) || 1;
+      this.studioAuraSprite.position.set((dx / len) * 3.6, 1.25, lookTargetZ + (dz / len) * 3.6);
+    }
 
     this.renderer.render(this.scene, this.camera);
   }
