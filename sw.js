@@ -1,0 +1,69 @@
+const CACHE_NAME = 'swiftos-v1.0.0';
+
+const LOCAL_ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icons/icon.svg',
+  './css/styles.css',
+  './js/state.js',
+  './js/scene3d.js',
+  './js/sensors.js',
+  './js/obd.js',
+  './js/ui.js',
+  './js/app.js'
+];
+
+const EXTERNAL_ASSETS = [
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(LOCAL_ASSETS);
+      // Cache Three.js separately so offline installs never fail completely
+      for (const url of EXTERNAL_ASSETS) {
+        try {
+          const response = await fetch(url, { mode: 'cors' });
+          if (response.ok) {
+            await cache.put(url, response);
+          }
+        } catch (err) {
+          console.warn('[SwiftOS SW] Could not precache external asset:', url);
+        }
+      }
+    })
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      )
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request)
+        .then((response) => {
+          if (response && response.ok && (response.type === 'basic' || response.type === 'cors')) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match('./index.html'));
+    })
+  );
+});

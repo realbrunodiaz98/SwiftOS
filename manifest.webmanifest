@@ -1,0 +1,18 @@
+{
+  "name": "SwiftOS — Suzuki Swift Cockpit",
+  "short_name": "SwiftOS",
+  "description": "Interfaz minimalista 3D, sensores en vivo y centro de salud OBD-II para Suzuki Swift 1.2 K12B.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#07090d",
+  "theme_color": "#07090d",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

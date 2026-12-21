@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#07090d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>SwiftOS — Suzuki Swift 1.2 K12B</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell mode-stopped">
+    <!-- Top Minimal Status Bar -->
+    <header class="top-bar">
+      <div class="top-left">
+        <div id="drive-state-pill" class="state-pill state-stopped">
+          <span class="state-dot"></span>
+          <span id="drive-state-label">DETENIDO</span>
+        </div>
+        <span class="model-tag">SWIFT 1.2 K12B</span>
+      </div>
+
+      <div class="top-center">
+        <span id="clock-display" class="clock">--:--</span>
+      </div>
+
+      <div class="top-right">
+        <button id="btn-obd-status" class="status-chip" title="Estado OBD-II BLE">
+          <span class="chip-dot" id="obd-dot"></span>
+          <span id="obd-chip-text">OBD</span>
+        </button>
+        <div id="gps-chip" class="status-chip" title="Estado GPS">
+          <span class="chip-dot" id="gps-dot"></span>
+          <span id="gps-chip-text">GPS</span>
+        </div>
+        <button id="btn-sim-toggle" class="status-chip chip-action" title="Activar/Desactivar Simulador">
+          <span class="chip-icon">▶</span>
+          <span id="sim-chip-text">DEMO</span>
+        </button>
+        <button id="btn-fullscreen" class="status-chip chip-icon-only" title="Pantalla Completa">
+          ⛶
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split Layout (60% 3D Stage / 40% Panel) -->
+    <main class="main-split">
+      <!-- LEFT: 3D Suzuki Swift Stage -->
+      <section class="stage-pane" id="stage-pane">
+        <div id="canvas-container" class="canvas-container"></div>
+
+        <!-- Subtle top-left speed/gear overlay (optional speed) -->
+        <div class="stage-hud-top">
+          <div id="hud-speed-block" class="hud-speed-block">
+            <span id="hud-speed-val" class="hud-speed-val">0</span>
+            <span class="hud-speed-unit">km/h</span>
+          </div>
+          <div id="hud-gear-badge" class="hud-gear-badge hidden" title="Marcha calculada por OBD-II">
+            <span class="gear-label">MARCHA</span>
+            <span id="hud-gear-val" class="gear-val">N</span>
+          </div>
+        </div>
+
+        <!-- Brake indicator subtle badge -->
+        <div id="brake-pill" class="brake-pill hidden">
+          <span class="brake-dot"></span>
+          FRENANDO
+        </div>
+
+        <!-- Bottom-left hint / camera controls -->
+        <div class="stage-hud-bottom">
+          <span id="camera-hint" class="camera-hint">Arrastra para rotar 360° tu Swift</span>
+          <div class="stage-quick-btns">
+            <button id="btn-hold-brake" class="ghost-btn" title="Mantén presionado para probar luces de freno">
+              ● Stops
+            </button>
+            <button id="btn-reset-cam" class="ghost-btn" title="Centrar cámara">
+              ↺ Vista
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Dynamic Panel (Auto-simplifies while driving!) -->
+      <aside class="side-pane" id="side-pane">
+        <!-- DRIVING MODE VIEW (Auto-simplified minimal cards) -->
+        <div id="view-driving" class="panel-view hidden">
+          <div class="driving-header">
+            <span class="section-kicker">EN RUTA · VISTA MINIMALISTA</span>
+            <button id="btn-unlock-menu" class="text-btn">Abrir Menú</button>
+          </div>
+
+          <!-- Terrain Card: Altitude + Slope % -->
+          <div class="card terrain-card">
+            <div class="card-row-split">
+              <div class="metric-block">
+                <span class="metric-label">ALTITUD GPS</span>
+                <div class="metric-value-row">
+                  <span id="drv-altitude" class="metric-big">—</span>
+                  <span class="metric-unit">msnm</span>
+                </div>
+              </div>
+              <div class="metric-divider"></div>
+              <div class="metric-block">
+                <span class="metric-label">PENDIENTE</span>
+                <div class="metric-value-row">
+                  <span id="drv-slope" class="metric-big">0.0</span>
+                  <span class="metric-unit">%</span>
+                </div>
+              </div>
+            </div>
+            <!-- Minimal visual incline horizon -->
+            <div class="slope-visual">
+              <div class="slope-track">
+                <div id="drv-slope-line" class="slope-line"></div>
+              </div>
+              <span id="drv-slope-text" class="slope-caption">Plano</span>
+            </div>
+          </div>
+
+          <!-- Live Health / OBD-II Card -->
+          <div class="card health-live-card">
+            <div class="card-header-inline">
+              <span class="metric-label">SALUD MOTOR K12B</span>
+              <span id="drv-health-badge" class="pill-ok">AL 100%</span>
+            </div>
+
+            <div id="drv-obd-grid" class="obd-mini-grid">
+              <div class="obd-mini-tile">
+                <span class="tile-label">REFRIGERANTE</span>
+                <span id="drv-coolant" class="tile-val">-- °C</span>
+              </div>
+              <div class="obd-mini-tile">
+                <span class="tile-label">VOLTAJE</span>
+                <span id="drv-voltage" class="tile-val">-- V</span>
+              </div>
+              <div class="obd-mini-tile">
+                <span class="tile-label">RPM</span>
+                <span id="drv-rpm" class="tile-val">----</span>
+              </div>
+              <div class="obd-mini-tile">
+                <span class="tile-label">MEZCLA LTFT</span>
+                <span id="drv-ltft" class="tile-val">-- %</span>
+              </div>
+            </div>
+
+            <div id="drv-obd-placeholder" class="obd-placeholder">
+              <span>OBD-II BLE sin vincular — sensores de tablet activos</span>
+              <button id="btn-drv-sim" class="subtle-btn">Simular K12B</button>
+            </div>
+
+            <div id="drv-alert-banner" class="alert-banner hidden"></div>
+          </div>
+
+          <!-- Next Maintenance Reminder (1 crisp line) -->
+          <div class="card next-service-card">
+            <div class="card-header-inline">
+              <span class="metric-label">PRÓXIMO SERVICIO</span>
+              <span id="drv-next-service-km" class="service-km-tag">—</span>
+            </div>
+            <div id="drv-next-service-name" class="next-service-title">Todo al día</div>
+            <div class="progress-rail">
+              <div id="drv-next-service-bar" class="progress-fill" style="width: 85%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STOPPED / FULL STUDIO VIEW -->
+        <div id="view-studio" class="panel-view">
+          <!-- Sub-view 1: TOYBOX 3D -->
+          <div id="tab-toybox" class="tab-content active">
+            <div class="tab-header">
+              <h2>Toybox 3D</h2>
+              <span class="tab-sub">Personaliza tu Swift en pantalla</span>
+            </div>
+
+            <!-- Quick Terrain Strip even when parked -->
+            <div class="mini-sensor-strip">
+              <div class="mini-pill">
+                <span class="mini-k">ALTITUD</span>
+                <span id="park-altitude" class="mini-v">— msnm</span>
+              </div>
+              <div class="mini-pill">
+                <span class="mini-k">PENDIENTE</span>
+                <span id="park-slope" class="mini-v">0.0%</span>
+              </div>
+              <div class="mini-pill">
+                <span class="mini-k">SALUD K12B</span>
+                <span id="park-health" class="mini-v ok">100%</span>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="group-label">ACABADO Y PINTURA</label>
+              <div id="paint-presets" class="swatch-grid"></div>
+            </div>
+
+            <div class="control-group custom-paint-row">
+              <div class="color-picker-wrap">
+                <label for="custom-color-input" class="group-label">COLOR LIBRE</label>
+                <div class="picker-inline">
+                  <input type="color" id="custom-color-input" value="#7c8798">
+                  <span id="custom-color-hex" class="mono-tag">#7C8798</span>
+                </div>
+              </div>
+              <div class="finish-pills">
+                <button class="seg-btn active" data-finish-type="gloss">Brillo</button>
+                <button class="seg-btn" data-finish-type="matte">Mate</button>
+                <button class="seg-btn" data-finish-type="chrome">Cromo</button>
+                <button class="seg-btn" data-finish-type="chameleon">Tornasol</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="group-label">WRAPS Y STICKERS</label>
+              <div id="wrap-options" class="chip-grid"></div>
+            </div>
+
+            <div class="control-group">
+              <label class="group-label">RINES</label>
+              <div id="rim-options" class="chip-grid four-col"></div>
+            </div>
+
+            <div class="control-group plate-group">
+              <label for="plate-input" class="group-label">PLACA EN PANTALLA</label>
+              <input id="plate-input" type="text" maxlength="9" value="P-SWIFT" class="text-input mono-input" placeholder="P-123ABC">
+            </div>
+          </div>
+
+          <!-- Sub-view 2: SALUD K12B (OBD-II + MANTENIMIENTO) -->
+          <div id="tab-health" class="tab-content">
+            <div class="tab-header">
+              <h2>Salud K12B + OBD-II</h2>
+              <span id="health-overall-badge" class="pill-ok">100% AL DÍA</span>
+            </div>
+
+            <!-- OBD-II BLE Connection Card -->
+            <div class="card obd-connect-card">
+              <div class="obd-card-top">
+                <div>
+                  <div class="obd-title">Escáner OBD-II Bluetooth (BLE)</div>
+                  <div id="obd-status-desc" class="obd-sub">Listo para ELM327 BLE 4.0+ (Vgate / Veepeak)</div>
+                </div>
+                <button id="btn-obd-connect" class="primary-btn">Conectar BLE</button>
+              </div>
+
+              <!-- Live PIDs Grid -->
+              <div class="obd-full-grid">
+                <div class="pid-box">
+                  <span class="pid-k">REFRIGERANTE</span>
+                  <span id="obd-coolant" class="pid-v">-- °C</span>
+                  <span class="pid-hint">Óptimo 85–95°C</span>
+                </div>
+                <div class="pid-box">
+                  <span class="pid-k">ALTERNADOR</span>
+                  <span id="obd-voltage" class="pid-v">-- V</span>
+                  <span class="pid-hint">Óptimo 13.5–14.5V</span>
+                </div>
+                <div class="pid-box">
+                  <span class="pid-k">RPM / MARCHA</span>
+                  <span id="obd-rpm-gear" class="pid-v">---- · N</span>
+                  <span class="pid-hint">Caja 5-MT K12B</span>
+                </div>
+                <div class="pid-box">
+                  <span class="pid-k">MEZCLA (ST/LT)</span>
+                  <span id="obd-trims" class="pid-v">-- / --%</span>
+                  <span class="pid-hint">Sano ±8%</span>
+                </div>
+                <div class="pid-box">
+                  <span class="pid-k">CARGA MOTOR</span>
+                  <span id="obd-load" class="pid-v">-- %</span>
+                  <span class="pid-hint">Acelerador <span id="obd-throttle">--%</span></span>
+                </div>
+                <div class="pid-box">
+                  <span class="pid-k">CÓDIGOS DTC</span>
+                  <span id="obd-dtcs" class="pid-v ok">0 fallas</span>
+                  <button id="btn-read-dtc" class="link-mini">Escanear</button>
+                </div>
+              </div>
+
+              <div id="health-smart-alerts" class="smart-alerts-list"></div>
+            </div>
+
+            <!-- Odometer & K12B Preventive Maintenance -->
+            <div class="card maint-card">
+              <div class="maint-header">
+                <div>
+                  <div class="obd-title">Mantenimiento Preventivo K12B</div>
+                  <div class="obd-sub">Vinculado a alertas OBD-II · Consumo sigue en Drivo</div>
+                </div>
+                <div class="odo-box">
+                  <label for="odo-input">ODÓMETRO (km)</label>
+                  <input id="odo-input" type="number" min="0" step="100" class="odo-input">
+                </div>
+              </div>
+
+              <div id="maintenance-list" class="maint-list"></div>
+            </div>
+          </div>
+
+          <!-- Sub-view 3: SENSORES & SISTEMA -->
+          <div id="tab-system" class="tab-content">
+            <div class="tab-header">
+              <h2>Sensores y Sistema</h2>
+              <span class="tab-sub">Celero 5G Tab · PWA Offline</span>
+            </div>
+
+            <div class="card sys-card">
+              <div class="sys-row">
+                <div>
+                  <div class="obd-title">Calibrar Soporte (Nivelar)</div>
+                  <div class="obd-sub">Ajusta el ángulo actual de la tablet como 0% plano para pendiente y stops</div>
+                </div>
+                <button id="btn-calibrate" class="primary-btn">Nivelar</button>
+              </div>
+              <div class="sensor-readout-row">
+                <span>Pitch: <strong id="sys-pitch">0.0°</strong></span>
+                <span>Acel. Lon: <strong id="sys-accel">0.00 g</strong></span>
+                <span>GPS Acc: <strong id="sys-gps-acc">-- m</strong></span>
+              </div>
+              <div class="slider-row">
+                <label for="brake-sens-slider">Sensibilidad de Stops al frenar: <strong id="brake-sens-val">Media</strong></label>
+                <input id="brake-sens-slider" type="range" min="1" max="5" step="1" value="3">
+              </div>
+            </div>
+
+            <div class="card sys-card">
+              <div class="toggle-row">
+                <div>
+                  <div class="obd-title">Mostrar velocímetro GPS</div>
+                  <div class="obd-sub">Puedes ocultarlo para usar solo el tablero físico de tu Swift</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="toggle-speed" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="obd-title">Auto-simplificar al rodar</div>
+                  <div class="obd-sub">Pasa a vista limpia al superar 10 km/h y vuelve al menú al detenerte</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="toggle-autosimplify" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="obd-title">Mantener pantalla encendida</div>
+                  <div class="obd-sub">Screen Wake Lock activo mientras usas SwiftOS</div>
+                </div>
+                <span id="wakelock-badge" class="pill-muted">Listo</span>
+              </div>
+            </div>
+
+            <div class="card sys-card">
+              <div class="obd-title" style="margin-bottom:8px;">Simulador de Prueba (En casa)</div>
+              <div class="obd-sub" style="margin-bottom:12px;">Prueba tu Swift andando en carretera, subiendo pendientes, encendiendo stops y leyendo telemetría K12B sin subirte al carro.</div>
+              <div class="sim-btn-row">
+                <button id="btn-sim-main" class="primary-btn full-w">Iniciar Simulación de Ruta + K12B</button>
+              </div>
+            </div>
+
+            <div class="card sys-card">
+              <div class="sys-row">
+                <div>
+                  <div class="obd-title">Respaldo de configuración</div>
+                  <div class="obd-sub">Guarda tu pintura, odómetro y servicios K12B</div>
+                </div>
+                <div class="backup-btns">
+                  <button id="btn-export-data" class="subtle-btn">Exportar</button>
+                  <label class="subtle-btn file-btn">
+                    Importar
+                    <input type="file" id="import-data-input" accept="application/json" hidden>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Dock inside Side Pane (Stopped mode) -->
+          <nav class="panel-dock">
+            <button class="dock-btn active" data-tab="toybox">
+              <span class="dock-ico">✦</span>
+              <span>Toybox 3D</span>
+            </button>
+            <button class="dock-btn" data-tab="health">
+              <span class="dock-ico">♥</span>
+              <span>Salud K12B</span>
+            </button>
+            <button class="dock-btn" data-tab="system">
+              <span class="dock-ico">⚙</span>
+              <span>Sensores</span>
+            </button>
+          </nav>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

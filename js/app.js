@@ -1,0 +1,42 @@
+// SwiftOS Entry Point
+import { subscribe } from './state.js';
+import { SwiftScene3D } from './scene3d.js';
+import { SensorController } from './sensors.js';
+import { OBDBLEController } from './obd.js';
+import { UIController } from './ui.js';
+
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('[SwiftOS] SW registration skipped:', err);
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  registerServiceWorker();
+
+  const canvasContainer = document.getElementById('canvas-container');
+  const scene3d = new SwiftScene3D(canvasContainer);
+  const sensors = new SensorController();
+  const obd = new OBDBLEController();
+  const ui = new UIController({ scene3d, sensors, obd });
+
+  subscribe((topic) => {
+    if (topic === 'all') {
+      ui.renderAll();
+    } else if (topic === 'mode') {
+      ui.renderMode();
+      ui.renderLive();
+    } else if (topic === 'live') {
+      ui.renderLive();
+    } else if (topic === 'obd') {
+      ui.renderLive();
+      ui.renderHealthAndMaintenance();
+    } else if (topic === 'system') {
+      ui.renderSystem();
+    }
+  });
+
+  sensors.start();
+});

@@ -1,0 +1,341 @@
+// SwiftOS Tablet Sensors (GPS, Accelerometer Braking & Slope %, Wake Lock) + Driving Simulator
+import { state, notify, savePersisted } from './state.js';
+import { estimateK12BGear } from './obd.js';
+
+export class SensorController {
+  constructor() {
+    this.geoWatchId = null;
+    this.wakeLock = null;
+    this.simTimer = null;
+    this.simElapsed = 0;
+
+    // Low-pass filtered sensor values
+    this.rawPitchDeg = 0;
+    this.rawAccelLonG = 0;
+    this.smoothSlopePct = 0;
+    this.smoothAccelG = 0;
+
+    // Hysteresis timers for STOPPED <-> DRIVING transitions
+    this.movingSince = null;
+    this.stoppedSince = null;
+    this.lastGpsSpeed = 0;
+    this.lastGpsTime = 0;
+    this.brakeHoldUntil = 0;
+  }
+
+  start() {
+    this.initGPS();
+    this.initMotionAndOrientation();
+    this.requestWakeLock();
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        this.requestWakeLock();
+      }
+    });
+  }
+
+  async requestWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      this.wakeLock = await navigator.wakeLock.request('screen');
+      state.live.wakeLockActive = true;
+      this.wakeLock.addEventListener('release', () => {
+        state.live.wakeLockActive = false;
+        notify('system');
+      });
+      notify('system');
+    } catch (err) {
+      state.live.wakeLockActive = false;
+      notify('system');
+    }
+  }
+
+  initGPS() {
+    if (!('geolocation' in navigator)) return;
+
+    this.geoWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (state.live.simulating) return;
+
+        const now = performance.now();
+        const coords = pos.coords;
+        state.live.gpsActive = true;
+        state.live.gpsAccuracyM = coords.accuracy ? Math.round(coords.accuracy) : null;
+
+        if (coords.altitude !== null && !Number.isNaN(coords.altitude)) {
+          state.live.altitudeM = Math.round(coords.altitude);
+        }
+
+        // Convert m/s -> km/h and suppress low-speed GPS drift (< 3.5 km/h)
+        let speedKmh = coords.speed !== null && coords.speed >= 0 ? coords.speed * 3.6 : 0;
+        if (speedKmh < 3.5) speedKmh = 0;
+
+        // Secondary GPS deceleration fallback for brake lights when riding smoothly
+        if (this.lastGpsTime > 0 && now - this.lastGpsTime < 2500) {
+          const dtSec = (now - this.lastGpsTime) / 1000;
+          const dvMs = (speedKmh - this.lastGpsSpeed) / 3.6;
+          const gpsDecelG = dvMs / (9.81 * Math.max(0.25, dtSec));
+          if (gpsDecelG < -0.14 && speedKmh > 6) {
+            this.brakeHoldUntil = now + 750;
+          }
+        }
+        this.lastGpsSpeed = speedKmh;
+        this.lastGpsTime = now;
+
+        // If OBD-II is connected and providing ECU speed, prefer ECU speed; otherwise GPS
+        if (state.obd.status === 'connected' && state.obd.ecuSpeedKmh !== null) {
+          state.live.speedKmh = state.obd.ecuSpeedKmh;
+        } else {
+          state.live.speedKmh = Math.round(speedKmh);
+        }
+
+        this.updateDrivingState(state.live.speedKmh, now);
+        notify('live');
+      },
+      (err) => {
+        console.warn('[SwiftOS GPS]', err.message);
+        state.live.gpsActive = false;
+        notify('live');
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 1000,
+        timeout: 10000
+      }
+    );
+  }
+
+  initMotionAndOrientation() {
+    // DeviceOrientation for calibrated slope (%)
+    window.addEventListener('deviceorientation', (e) => {
+      if (state.live.simulating) return;
+      // In landscape mode on Android tablets, gamma/beta represent tilt depending on screen orientation
+      const angle = screen.orientation?.angle ?? 0;
+      let pitch = 0;
+      if (angle === 90) {
+        pitch = -(e.gamma || 0);
+      } else if (angle === 270 || angle === -90) {
+        pitch = e.gamma || 0;
+      } else {
+        pitch = e.beta || 0;
+      }
+
+      this.rawPitchDeg = pitch;
+      const calibratedPitch = pitch - (state.settings.pitchOffsetDeg || 0);
+      // Slope % = tan(deg) * 100, clamped sensibly
+      const rawSlope = Math.tan((calibratedPitch * Math.PI) / 180) * 100;
+      const clampedSlope = Math.max(-25, Math.min(25, rawSlope));
+
+      // Smooth low-pass filter so potholes don't jump the slope display
+      this.smoothSlopePct = this.smoothSlopePct * 0.86 + clampedSlope * 0.14;
+      state.live.pitchDeg = calibratedPitch;
+      state.live.slopePct = Math.abs(this.smoothSlopePct) < 0.3 ? 0 : this.smoothSlopePct;
+      notify('live');
+    });
+
+    // DeviceMotion for real-time braking detection -> 3D Swift brake lights!
+    window.addEventListener('devicemotion', (e) => {
+      if (state.live.simulating) return;
+      const acc = e.acceleration; // linear acceleration without gravity
+      if (!acc) return;
+
+      // For a tablet mounted facing the driver in landscape, Z-axis points out of screen (longitudinal to car)
+      const lonMs2 = acc.z ?? 0;
+      const lonG = lonMs2 / 9.81;
+      this.rawAccelLonG = lonG;
+
+      const calibratedG = lonG - (state.settings.accelLonOffset || 0);
+      this.smoothAccelG = this.smoothAccelG * 0.72 + calibratedG * 0.28;
+      state.live.accelLonG = this.smoothAccelG;
+
+      // Sensitivity 1 (strict: 0.22g) -> 5 (sensitive: 0.08g)
+      const thresholdG = 0.255 - (state.settings.brakeSensitivity || 3) * 0.035;
+      const now = performance.now();
+
+      // Trigger brake lights when decelerating while actually moving
+      if (state.live.speedKmh >= 5 && this.smoothAccelG > thresholdG) {
+        this.brakeHoldUntil = now + 550;
+      }
+
+      const brakingNow = now < this.brakeHoldUntil;
+      if (brakingNow !== state.live.braking) {
+        state.live.braking = brakingNow;
+        notify('live');
+      }
+    });
+  }
+
+  calibrateMount() {
+    state.settings.pitchOffsetDeg = this.rawPitchDeg;
+    state.settings.accelLonOffset = this.rawAccelLonG;
+    this.smoothSlopePct = 0;
+    this.smoothAccelG = 0;
+    state.live.pitchDeg = 0;
+    state.live.slopePct = 0;
+    state.live.accelLonG = 0;
+    savePersisted();
+    notify('all');
+  }
+
+  updateDrivingState(speedKmh, now) {
+    if (speedKmh >= 10) {
+      this.stoppedSince = null;
+      if (!this.movingSince) this.movingSince = now;
+      if (!state.live.driving && now - this.movingSince > 1500) {
+        state.live.driving = true;
+        state.live.menuUnlockedWhileDriving = false;
+        notify('mode');
+      }
+    } else if (speedKmh <= 2) {
+      this.movingSince = null;
+      if (!this.stoppedSince) this.stoppedSince = now;
+      if (state.live.driving && now - this.stoppedSince > 3500) {
+        state.live.driving = false;
+        state.live.menuUnlockedWhileDriving = false;
+        notify('mode');
+      }
+    }
+  }
+
+  // Realistic Guatemala Route + Suzuki Swift 1.2 K12B Simulator (for testing at home!)
+  toggleSimulation(forceValue = null) {
+    const next = forceValue !== null ? forceValue : !state.live.simulating;
+    if (next) {
+      this.startSimulation();
+    } else {
+      this.stopSimulation();
+    }
+  }
+
+  startSimulation() {
+    if (this.simTimer) clearInterval(this.simTimer);
+    state.live.simulating = true;
+    state.live.gpsActive = true;
+    state.live.gpsAccuracyM = 4;
+    state.obd.status = 'simulated';
+    state.obd.deviceName = 'Simulador K12B (Demo)';
+    this.simElapsed = 0;
+
+    // Start rolling smoothly into driving mode
+    this.simTimer = setInterval(() => {
+      this.simElapsed += 0.2;
+      const t = this.simElapsed;
+
+      // 36-second scenic loop: accelerate -> climb hill (like San Lucas) -> brake -> cruise -> slow down
+      const cycle = t % 36;
+      let speed = 0;
+      let braking = false;
+      let slope = 0;
+
+      if (cycle < 5) {
+        // Accelerating out cleanly (0 -> 58 km/h)
+        speed = (cycle / 5) * 58;
+        slope = 1.5;
+      } else if (cycle < 15) {
+        // Climbing Guatemalan highway hill (58 -> 76 km/h)
+        const p = (cycle - 5) / 10;
+        speed = 58 + Math.sin(p * Math.PI) * 18;
+        slope = 2.5 + Math.sin(p * Math.PI) * 6.2; // up to +8.7% incline!
+      } else if (cycle < 19) {
+        // Braking for traffic / curve (62 -> 24 km/h) -> STOPS LIGHT UP!
+        const p = (cycle - 15) / 4;
+        speed = 62 - p * 38;
+        braking = true;
+        slope = 1.0 - p * 3.5;
+      } else if (cycle < 29) {
+        // Descending smooth cruise (24 -> 84 km/h)
+        const p = (cycle - 19) / 10;
+        speed = 24 + Math.min(1, p * 1.4) * 60;
+        slope = -3.8 + Math.cos(p * Math.PI) * 1.6;
+      } else if (cycle < 33) {
+        // Braking to a red light (84 -> 0 km/h)
+        const p = (cycle - 29) / 4;
+        speed = Math.max(0, 84 * (1 - p));
+        braking = speed > 2;
+        slope = -0.5;
+      } else {
+        // Brief pause at traffic light (0 km/h) -> lets you see STOPPED state too
+        speed = 0;
+        braking = true;
+        slope = 0;
+      }
+
+      const prevAlt = state.live.altitudeM ?? 1510;
+      const distStepM = (speed / 3.6) * 0.2;
+      const newAlt = Math.max(1450, Math.min(2150, prevAlt + distStepM * (slope / 100)));
+
+      state.live.speedKmh = Math.round(speed);
+      state.live.altitudeM = Math.round(newAlt);
+      state.live.slopePct = Number(slope.toFixed(1));
+      state.live.braking = braking;
+      state.live.accelLonG = braking ? 0.24 : speed > 5 ? -0.06 : 0;
+      state.live.pitchDeg = Number((Math.atan(slope / 100) * 180 / Math.PI).toFixed(1));
+
+      // Drive/Stopped mode switching during simulation
+      const shouldDrive = speed >= 8;
+      if (shouldDrive !== state.live.driving) {
+        state.live.driving = shouldDrive;
+        if (shouldDrive) state.live.menuUnlockedWhileDriving = false;
+        notify('mode');
+      }
+
+      // Realistic Suzuki Swift 1.2 K12B 5-MT OBD-II telemetry
+      let gear = 'N';
+      let rpm = 760;
+      if (speed > 2) {
+        if (speed < 22) gear = '1';
+        else if (speed < 42) gear = '2';
+        else if (speed < 62) gear = '3';
+        else if (speed < 80) gear = '4';
+        else gear = '5';
+
+        const gearRatios = { '1': 142, '2': 78, '3': 51, '4': 37.5, '5': 30.8 };
+        rpm = Math.round(Math.max(850, speed * gearRatios[gear] + (slope > 4 ? 220 : 0)));
+      }
+
+      state.obd.rpm = rpm;
+      state.obd.ecuSpeedKmh = state.live.speedKmh;
+      state.obd.gear = estimateK12BGear(rpm, state.live.speedKmh);
+      state.obd.coolantC = Math.round(89 + (slope > 5 ? 3 : 0) + Math.sin(t * 0.15) * 1.2);
+      state.obd.voltageV = Number((14.15 + Math.sin(t * 0.4) * 0.08).toFixed(2));
+      state.obd.stftPct = Number((Math.sin(t * 0.7) * 2.1).toFixed(1));
+      state.obd.ltftPct = 1.6;
+      state.obd.throttlePct = braking ? 12 : Math.min(78, Math.round(14 + speed * 0.45 + Math.max(0, slope * 3)));
+      state.obd.engineLoadPct = braking ? 18 : Math.min(88, Math.round(22 + speed * 0.4 + Math.max(0, slope * 4.5)));
+      state.obd.dtcs = [];
+
+      notify('live');
+      notify('obd');
+    }, 200);
+
+    notify('all');
+  }
+
+  stopSimulation() {
+    if (this.simTimer) {
+      clearInterval(this.simTimer);
+      this.simTimer = null;
+    }
+    state.live.simulating = false;
+    state.live.speedKmh = 0;
+    state.live.braking = false;
+    state.live.driving = false;
+    state.live.menuUnlockedWhileDriving = false;
+
+    if (state.obd.status === 'simulated') {
+      state.obd.status = 'disconnected';
+      state.obd.deviceName = '';
+      state.obd.coolantC = null;
+      state.obd.voltageV = null;
+      state.obd.rpm = null;
+      state.obd.ecuSpeedKmh = null;
+      state.obd.gear = 'N';
+      state.obd.stftPct = null;
+      state.obd.ltftPct = null;
+      state.obd.throttlePct = null;
+      state.obd.engineLoadPct = null;
+    }
+    notify('all');
+  }
+}

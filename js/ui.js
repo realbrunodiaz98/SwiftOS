@@ -1,0 +1,620 @@
+// SwiftOS UI Controller — Dark Minimalist Cockpit + Toybox + Unified K12B Health/OBD
+import {
+  state,
+  PAINT_PRESETS,
+  WRAP_OPTIONS,
+  RIM_OPTIONS,
+  savePersisted,
+  notify,
+  computeK12BHealth,
+  exportBackupJson,
+  importBackupJson
+} from './state.js';
+
+const SENS_LABELS = { 1: 'Muy Baja', 2: 'Baja', 3: 'Media', 4: 'Alta', 5: 'Muy Alta' };
+
+export class UIController {
+  constructor({ scene3d, sensors, obd }) {
+    this.scene3d = scene3d;
+    this.sensors = sensors;
+    this.obd = obd;
+    this.toastTimer = null;
+
+    this.cacheDom();
+    this.buildToyboxControls();
+    this.bindEvents();
+    this.startClock();
+    this.renderAll();
+  }
+
+  cacheDom() {
+    this.el = {
+      app: document.getElementById('app'),
+      drivePill: document.getElementById('drive-state-pill'),
+      driveLabel: document.getElementById('drive-state-label'),
+      clock: document.getElementById('clock-display'),
+      obdDot: document.getElementById('obd-dot'),
+      obdChipText: document.getElementById('obd-chip-text'),
+      btnObdStatus: document.getElementById('btn-obd-status'),
+      gpsDot: document.getElementById('gps-dot'),
+      gpsChipText: document.getElementById('gps-chip-text'),
+      btnSimToggle: document.getElementById('btn-sim-toggle'),
+      simChipText: document.getElementById('sim-chip-text'),
+      btnFullscreen: document.getElementById('btn-fullscreen'),
+
+      hudSpeedBlock: document.getElementById('hud-speed-block'),
+      hudSpeedVal: document.getElementById('hud-speed-val'),
+      hudGearBadge: document.getElementById('hud-gear-badge'),
+      hudGearVal: document.getElementById('hud-gear-val'),
+      brakePill: document.getElementById('brake-pill'),
+      cameraHint: document.getElementById('camera-hint'),
+      btnHoldBrake: document.getElementById('btn-hold-brake'),
+      btnResetCam: document.getElementById('btn-reset-cam'),
+
+      viewDriving: document.getElementById('view-driving'),
+      viewStudio: document.getElementById('view-studio'),
+      btnUnlockMenu: document.getElementById('btn-unlock-menu'),
+
+      drvAltitude: document.getElementById('drv-altitude'),
+      drvSlope: document.getElementById('drv-slope'),
+      drvSlopeLine: document.getElementById('drv-slope-line'),
+      drvSlopeText: document.getElementById('drv-slope-text'),
+      drvHealthBadge: document.getElementById('drv-health-badge'),
+      drvObdGrid: document.getElementById('drv-obd-grid'),
+      drvObdPlaceholder: document.getElementById('drv-obd-placeholder'),
+      btnDrvSim: document.getElementById('btn-drv-sim'),
+      drvCoolant: document.getElementById('drv-coolant'),
+      drvVoltage: document.getElementById('drv-voltage'),
+      drvRpm: document.getElementById('drv-rpm'),
+      drvLtft: document.getElementById('drv-ltft'),
+      drvAlertBanner: document.getElementById('drv-alert-banner'),
+      drvNextServiceKm: document.getElementById('drv-next-service-km'),
+      drvNextServiceName: document.getElementById('drv-next-service-name'),
+      drvNextServiceBar: document.getElementById('drv-next-service-bar'),
+
+      parkAltitude: document.getElementById('park-altitude'),
+      parkSlope: document.getElementById('park-slope'),
+      parkHealth: document.getElementById('park-health'),
+
+      paintPresets: document.getElementById('paint-presets'),
+      customColorInput: document.getElementById('custom-color-input'),
+      customColorHex: document.getElementById('custom-color-hex'),
+      finishBtns: document.querySelectorAll('[data-finish-type]'),
+      wrapOptions: document.getElementById('wrap-options'),
+      rimOptions: document.getElementById('rim-options'),
+      plateInput: document.getElementById('plate-input'),
+
+      healthOverallBadge: document.getElementById('health-overall-badge'),
+      obdStatusDesc: document.getElementById('obd-status-desc'),
+      btnObdConnect: document.getElementById('btn-obd-connect'),
+      obdCoolant: document.getElementById('obd-coolant'),
+      obdVoltage: document.getElementById('obd-voltage'),
+      obdRpmGear: document.getElementById('obd-rpm-gear'),
+      obdTrims: document.getElementById('obd-trims'),
+      obdLoad: document.getElementById('obd-load'),
+      obdThrottle: document.getElementById('obd-throttle'),
+      obdDtcs: document.getElementById('obd-dtcs'),
+      btnReadDtc: document.getElementById('btn-read-dtc'),
+      healthSmartAlerts: document.getElementById('health-smart-alerts'),
+      odoInput: document.getElementById('odo-input'),
+      maintenanceList: document.getElementById('maintenance-list'),
+
+      btnCalibrate: document.getElementById('btn-calibrate'),
+      sysPitch: document.getElementById('sys-pitch'),
+      sysAccel: document.getElementById('sys-accel'),
+      sysGpsAcc: document.getElementById('sys-gps-acc'),
+      brakeSensSlider: document.getElementById('brake-sens-slider'),
+      brakeSensVal: document.getElementById('brake-sens-val'),
+      toggleSpeed: document.getElementById('toggle-speed'),
+      toggleAutoSimplify: document.getElementById('toggle-autosimplify'),
+      wakelockBadge: document.getElementById('wakelock-badge'),
+      btnSimMain: document.getElementById('btn-sim-main'),
+      btnExportData: document.getElementById('btn-export-data'),
+      importDataInput: document.getElementById('import-data-input'),
+
+      dockBtns: document.querySelectorAll('.dock-btn'),
+      tabContents: document.querySelectorAll('.tab-content'),
+      toast: document.getElementById('toast')
+    };
+  }
+
+  buildToyboxControls() {
+    // Paint Presets
+    this.el.paintPresets.innerHTML = PAINT_PRESETS.map((p) => {
+      const orbClass = p.finish === 'chrome' ? 'chrome' : p.finish === 'chameleon' ? 'chameleon' : '';
+      return `
+        <button class="paint-swatch" data-preset="${p.id}">
+          <span class="swatch-orb ${orbClass}" style="background:${p.color}"></span>
+          <span>${p.name}</span>
+        </button>
+      `;
+    }).join('');
+
+    // Wrap Options
+    this.el.wrapOptions.innerHTML = WRAP_OPTIONS.map((w) => `
+      <button class="option-chip" data-wrap="${w.id}">${w.name}</button>
+    `).join('');
+
+    // Rim Options
+    this.el.rimOptions.innerHTML = RIM_OPTIONS.map((r) => `
+      <button class="option-chip" data-rim="${r.id}">${r.name}</button>
+    `).join('');
+  }
+
+  bindEvents() {
+    // Dock tabs
+    this.el.dockBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.ui.activeTab = btn.dataset.tab;
+        this.renderTabs();
+      });
+    });
+
+    // Top bar OBD chip -> jump to Health tab
+    this.el.btnObdStatus.addEventListener('click', () => {
+      state.live.menuUnlockedWhileDriving = true;
+      state.ui.activeTab = 'health';
+      this.renderMode();
+      this.renderTabs();
+    });
+
+    // Simulation toggles
+    const toggleSim = () => {
+      this.sensors.toggleSimulation();
+      this.showToast(state.live.simulating ? 'Simulación de ruta + K12B activa' : 'Simulación detenida');
+    };
+    this.el.btnSimToggle.addEventListener('click', toggleSim);
+    this.el.btnSimMain.addEventListener('click', toggleSim);
+    this.el.btnDrvSim.addEventListener('click', toggleSim);
+
+    // Fullscreen
+    this.el.btnFullscreen.addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch {
+        this.showToast('Instala SwiftOS como app para pantalla completa permanente');
+      }
+    });
+
+    // Unlock menu temporarily while driving (e.g., passenger wants to change Toybox colors)
+    this.el.btnUnlockMenu.addEventListener('click', () => {
+      state.live.menuUnlockedWhileDriving = true;
+      this.renderMode();
+    });
+
+    // Manual Brake Lights Press-and-Hold Test
+    const setBrakeTest = (on) => {
+      state.live.manualBrakeTest = on;
+      this.el.btnHoldBrake.classList.toggle('active', on);
+      this.renderLive();
+    };
+    this.el.btnHoldBrake.addEventListener('mousedown', () => setBrakeTest(true));
+    this.el.btnHoldBrake.addEventListener('mouseup', () => setBrakeTest(false));
+    this.el.btnHoldBrake.addEventListener('mouseleave', () => setBrakeTest(false));
+    this.el.btnHoldBrake.addEventListener('touchstart', (e) => { e.preventDefault(); setBrakeTest(true); });
+    this.el.btnHoldBrake.addEventListener('touchend', () => setBrakeTest(false));
+
+    this.el.btnResetCam.addEventListener('click', () => this.scene3d.resetCamera());
+
+    // Toybox: Paint presets
+    this.el.paintPresets.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preset]');
+      if (!btn) return;
+      const preset = PAINT_PRESETS.find((p) => p.id === btn.dataset.preset);
+      if (!preset) return;
+      state.toybox.presetId = preset.id;
+      state.toybox.color = preset.color;
+      state.toybox.finish = preset.finish;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Custom color picker
+    this.el.customColorInput.addEventListener('input', (e) => {
+      state.toybox.presetId = 'custom';
+      state.toybox.color = e.target.value;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Finish pills
+    this.el.finishBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.toybox.finish = btn.dataset.finishType;
+        savePersisted();
+        this.scene3d.updateAppearance();
+        this.renderToyboxState();
+      });
+    });
+
+    // Toybox: Wraps
+    this.el.wrapOptions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-wrap]');
+      if (!btn) return;
+      state.toybox.wrap = btn.dataset.wrap;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Rims
+    this.el.rimOptions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rim]');
+      if (!btn) return;
+      state.toybox.rimId = btn.dataset.rim;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Plate
+    this.el.plateInput.addEventListener('input', (e) => {
+      state.toybox.plate = e.target.value.toUpperCase();
+      savePersisted();
+      this.scene3d.updatePlateTexture(state.toybox.plate);
+    });
+
+    // OBD-II BLE Connect / Disconnect
+    this.el.btnObdConnect.addEventListener('click', async () => {
+      if (state.obd.status === 'connected') {
+        this.obd.disconnect();
+        this.showToast('OBD-II BLE desconectado');
+        return;
+      }
+      try {
+        await this.obd.connect();
+        this.showToast(`Conectado a ${state.obd.deviceName}`);
+      } catch (err) {
+        this.showToast(err.message || 'Conexión BLE cancelada');
+      }
+    });
+
+    // Read DTCs
+    this.el.btnReadDtc.addEventListener('click', async () => {
+      if (state.obd.status !== 'connected' && state.obd.status !== 'simulated') {
+        this.showToast('Conecta un OBD-II BLE o activa DEMO primero');
+        return;
+      }
+      this.showToast('Escaneando códigos DTC...');
+      const codes = await this.obd.readDTCs();
+      this.showToast(codes && codes.length ? `Códigos encontrados: ${codes.join(', ')}` : '0 códigos de falla activos');
+    });
+
+    // Odometer update
+    this.el.odoInput.addEventListener('change', (e) => {
+      const val = parseInt(e.target.value, 10);
+      if (!Number.isNaN(val) && val >= 0) {
+        state.maintenance.odometerKm = val;
+        savePersisted();
+        this.renderHealthAndMaintenance();
+        this.showToast(`Odómetro actualizado: ${val.toLocaleString()} km`);
+      }
+    });
+
+    // Maintenance "Hecho hoy" buttons
+    this.el.maintenanceList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-done-id]');
+      if (!btn) return;
+      const item = state.maintenance.items.find((i) => i.id === btn.dataset.doneId);
+      if (!item) return;
+      item.lastDoneKm = state.maintenance.odometerKm;
+      savePersisted();
+      this.renderHealthAndMaintenance();
+      this.showToast(`Registrado: ${item.name} a ${item.lastDoneKm.toLocaleString()} km`);
+    });
+
+    // Sensors: Calibrate mount
+    this.el.btnCalibrate.addEventListener('click', () => {
+      this.sensors.calibrateMount();
+      this.showToast('Soporte nivelado: ángulo actual fijado en 0%');
+    });
+
+    // Brake sensitivity slider
+    this.el.brakeSensSlider.addEventListener('input', (e) => {
+      state.settings.brakeSensitivity = parseInt(e.target.value, 10);
+      savePersisted();
+      this.renderSystem();
+    });
+
+    // Settings toggles
+    this.el.toggleSpeed.addEventListener('change', (e) => {
+      state.settings.showSpeedometer = e.target.checked;
+      savePersisted();
+      this.renderLive();
+    });
+
+    this.el.toggleAutoSimplify.addEventListener('change', (e) => {
+      state.settings.autoSimplify = e.target.checked;
+      savePersisted();
+      this.renderMode();
+    });
+
+    // Export / Import Backup
+    this.el.btnExportData.addEventListener('click', () => {
+      const blob = new Blob([exportBackupJson()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `swiftos-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      this.showToast('Respaldo JSON descargado');
+    });
+
+    this.el.importDataInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        importBackupJson(text);
+        this.scene3d.updateAppearance();
+        this.renderAll();
+        this.showToast('Respaldo restaurado correctamente');
+      } catch {
+        this.showToast('No se pudo leer el archivo de respaldo');
+      }
+      e.target.value = '';
+    });
+  }
+
+  startClock() {
+    const update = () => {
+      const now = new Date();
+      this.el.clock.textContent = now.toLocaleTimeString('es-GT', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+    };
+    update();
+    setInterval(update, 10000);
+  }
+
+  showToast(msg) {
+    this.el.toast.textContent = msg;
+    this.el.toast.classList.remove('hidden');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      this.el.toast.classList.add('hidden');
+    }, 2800);
+  }
+
+  renderAll() {
+    this.renderMode();
+    this.renderTabs();
+    this.renderToyboxState();
+    this.renderLive();
+    this.renderHealthAndMaintenance();
+    this.renderSystem();
+  }
+
+  renderTabs() {
+    this.el.dockBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === state.ui.activeTab));
+    this.el.tabContents.forEach((c) => c.classList.toggle('active', c.id === `tab-${state.ui.activeTab}`));
+  }
+
+  renderMode() {
+    const driving = state.live.driving;
+    const simplify = driving && state.settings.autoSimplify && !state.live.menuUnlockedWhileDriving;
+
+    this.el.app.classList.toggle('mode-driving', driving);
+    this.el.app.classList.toggle('mode-stopped', !driving);
+
+    this.el.drivePill.className = `state-pill ${driving ? 'state-driving' : 'state-stopped'}`;
+    this.el.driveLabel.textContent = driving ? 'EN MARCHA' : 'DETENIDO';
+
+    this.el.viewDriving.classList.toggle('hidden', !simplify);
+    this.el.viewStudio.classList.toggle('hidden', simplify);
+
+    this.el.cameraHint.textContent = driving
+      ? 'Vista de conducción 3/4 · Stops activos por sensor'
+      : 'Arrastra para rotar 360° tu Swift';
+  }
+
+  renderToyboxState() {
+    this.el.paintPresets.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.preset === state.toybox.presetId);
+    });
+    this.el.customColorInput.value = state.toybox.color;
+    this.el.customColorHex.textContent = state.toybox.color.toUpperCase();
+
+    this.el.finishBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.finishType === state.toybox.finish);
+    });
+    this.el.wrapOptions.querySelectorAll('[data-wrap]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.wrap === state.toybox.wrap);
+    });
+    this.el.rimOptions.querySelectorAll('[data-rim]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.rim === state.toybox.rimId);
+    });
+    if (document.activeElement !== this.el.plateInput) {
+      this.el.plateInput.value = state.toybox.plate;
+    }
+  }
+
+  renderLive() {
+    const { speedKmh, altitudeM, slopePct, braking, manualBrakeTest, gpsActive, pitchDeg, accelLonG, gpsAccuracyM, simulating } = state.live;
+    const obdActive = state.obd.status === 'connected' || state.obd.status === 'simulated';
+
+    // Optional Speedometer
+    this.el.hudSpeedBlock.classList.toggle('hidden', !state.settings.showSpeedometer);
+    this.el.hudSpeedVal.textContent = Math.round(speedKmh || 0);
+
+    // Gear badge (only when OBD/Sim provides real RPM/speed)
+    this.el.hudGearBadge.classList.toggle('hidden', !obdActive);
+    this.el.hudGearVal.textContent = state.obd.gear || 'N';
+
+    // Brake indicator
+    this.el.brakePill.classList.toggle('hidden', !(braking || manualBrakeTest));
+
+    // GPS & Sim top chips
+    this.el.gpsDot.className = `chip-dot ${gpsActive ? 'on' : ''}`;
+    this.el.gpsChipText.textContent = gpsActive ? 'GPS OK' : 'GPS';
+
+    this.el.btnSimToggle.classList.toggle('chip-sim', simulating);
+    this.el.simChipText.textContent = simulating ? 'DEMO ON' : 'DEMO';
+    this.el.btnSimMain.textContent = simulating
+      ? 'Detener Simulación de Ruta + K12B'
+      : 'Iniciar Simulación de Ruta + K12B';
+
+    // Altitude & Slope
+    const altStr = altitudeM !== null ? altitudeM.toLocaleString('es-GT') : '—';
+    const slopeFixed = (slopePct || 0).toFixed(1);
+    const slopeSign = slopePct > 0.3 ? '+' : '';
+
+    this.el.drvAltitude.textContent = altStr;
+    this.el.drvSlope.textContent = `${slopeSign}${slopeFixed}`;
+    this.el.parkAltitude.textContent = `${altStr} msnm`;
+    this.el.parkSlope.textContent = `${slopeSign}${slopeFixed}%`;
+
+    // Slope visual horizon bar tilt
+    const visualDeg = Math.max(-22, Math.min(22, -(slopePct || 0) * 1.8));
+    this.el.drvSlopeLine.style.transform = `rotate(${visualDeg}deg)`;
+    if (slopePct >= 1.5) this.el.drvSlopeText.textContent = 'Subida';
+    else if (slopePct <= -1.5) this.el.drvSlopeText.textContent = 'Bajada';
+    else this.el.drvSlopeText.textContent = 'Plano';
+
+    // System diagnostics readout
+    this.el.sysPitch.textContent = `${(pitchDeg || 0).toFixed(1)}°`;
+    this.el.sysAccel.textContent = `${(accelLonG || 0).toFixed(2)} g`;
+    this.el.sysGpsAcc.textContent = gpsAccuracyM !== null ? `${gpsAccuracyM} m` : '-- m';
+  }
+
+  renderHealthAndMaintenance() {
+    const { status, deviceName, coolantC, voltageV, rpm, gear, stftPct, ltftPct, engineLoadPct, throttlePct, dtcs, lastError } = state.obd;
+    const active = status === 'connected' || status === 'simulated';
+    const health = computeK12BHealth();
+
+    // Top bar OBD chip
+    this.el.obdDot.className = `chip-dot ${status === 'connected' ? 'on' : status === 'simulated' ? 'sim' : ''}`;
+    this.el.obdChipText.textContent = status === 'connected' ? 'OBD ON' : status === 'simulated' ? 'OBD SIM' : 'OBD';
+
+    // Driving card OBD grid vs placeholder
+    this.el.drvObdGrid.classList.toggle('hidden', !active);
+    this.el.drvObdPlaceholder.classList.toggle('hidden', active);
+
+    // Health badges
+    const badgeClass = health.score >= 90 ? 'pill-ok' : health.score >= 70 ? 'pill-warn' : 'pill-danger';
+    const badgeText = health.score >= 90 ? `AL ${health.score}%` : `REVISAR (${health.score}%)`;
+    this.el.drvHealthBadge.className = badgeClass;
+    this.el.drvHealthBadge.textContent = badgeText;
+    this.el.healthOverallBadge.className = badgeClass;
+    this.el.healthOverallBadge.textContent = badgeText;
+    this.el.parkHealth.textContent = `${health.score}%`;
+
+    // Connect button & description
+    this.el.btnObdConnect.classList.toggle('connected', status === 'connected');
+    this.el.btnObdConnect.textContent =
+      status === 'connected' ? 'Desconectar' : status === 'connecting' ? 'Buscando...' : 'Conectar BLE';
+
+    if (status === 'connected') {
+      this.el.obdStatusDesc.textContent = `Conectado a ${deviceName} · Lectura en vivo K12B`;
+    } else if (status === 'simulated') {
+      this.el.obdStatusDesc.textContent = 'Modo Simulación K12B activo (datos de demostración)';
+    } else if (status === 'error' && lastError) {
+      this.el.obdStatusDesc.textContent = lastError;
+    } else {
+      this.el.obdStatusDesc.textContent = 'Listo para ELM327 BLE 4.0+ (Vgate iCar Pro / Veepeak BLE)';
+    }
+
+    // Live telemetry values
+    const fmtCoolant = coolantC !== null ? `${coolantC} °C` : '-- °C';
+    const fmtVolt = voltageV !== null ? `${voltageV.toFixed(1)} V` : '-- V';
+    const fmtRpm = rpm !== null ? `${rpm}` : '----';
+    const fmtLtft = ltftPct !== null ? `${ltftPct > 0 ? '+' : ''}${ltftPct.toFixed(1)}%` : '-- %';
+    const fmtStft = stftPct !== null ? `${stftPct > 0 ? '+' : ''}${stftPct.toFixed(1)}` : '--';
+
+    this.el.drvCoolant.textContent = fmtCoolant;
+    this.el.drvVoltage.textContent = fmtVolt;
+    this.el.drvRpm.textContent = fmtRpm;
+    this.el.drvLtft.textContent = fmtLtft;
+
+    this.el.obdCoolant.textContent = fmtCoolant;
+    this.el.obdCoolant.className = `pid-v ${coolantC >= 102 ? 'danger' : coolantC >= 97 ? 'warn' : coolantC !== null ? 'ok' : ''}`;
+
+    this.el.obdVoltage.textContent = fmtVolt;
+    this.el.obdVoltage.className = `pid-v ${voltageV !== null && rpm > 400 && voltageV < 13.0 ? 'danger' : voltageV !== null ? 'ok' : ''}`;
+
+    this.el.obdRpmGear.textContent = `${fmtRpm} · ${gear || 'N'}`;
+    this.el.obdTrims.textContent = `${fmtStft} / ${fmtLtft}`;
+    this.el.obdLoad.textContent = engineLoadPct !== null ? `${engineLoadPct} %` : '-- %';
+    this.el.obdThrottle.textContent = throttlePct !== null ? `${throttlePct}%` : '--%';
+    this.el.obdDtcs.textContent = dtcs.length ? `${dtcs.length} activa(s)` : '0 fallas';
+    this.el.obdDtcs.className = `pid-v ${dtcs.length ? 'danger' : 'ok'}`;
+
+    // Alerts in Driving View & Health Tab
+    if (health.alerts.length > 0) {
+      const top = health.alerts[0];
+      this.el.drvAlertBanner.className = `alert-banner ${top.level === 'danger' ? 'danger' : ''}`;
+      this.el.drvAlertBanner.textContent = `⚠ ${top.title}`;
+    } else {
+      this.el.drvAlertBanner.className = 'alert-banner hidden';
+    }
+
+    this.el.healthSmartAlerts.innerHTML = health.alerts
+      .map((a) => `
+        <div class="smart-alert-item ${a.level === 'danger' ? 'danger' : ''}">
+          <strong>${a.title}</strong> — ${a.detail}
+        </div>
+      `)
+      .join('');
+
+    // Next Service card (Driving view)
+    if (health.nextService) {
+      const ns = health.nextService;
+      this.el.drvNextServiceName.textContent = ns.name;
+      this.el.drvNextServiceKm.textContent =
+        ns.remaining <= 0 ? `Vencido (${Math.abs(ns.remaining).toLocaleString()} km)` : `en ${ns.remaining.toLocaleString()} km`;
+      this.el.drvNextServiceBar.style.width = `${Math.max(4, ns.pctLeft)}%`;
+      this.el.drvNextServiceBar.className = `progress-fill ${ns.remaining <= 0 ? 'danger' : ns.remaining <= 800 ? 'warn' : ''}`;
+    }
+
+    // Odometer input
+    if (document.activeElement !== this.el.odoInput) {
+      this.el.odoInput.value = state.maintenance.odometerKm;
+    }
+
+    // Full K12B Maintenance List
+    const odo = state.maintenance.odometerKm || 0;
+    this.el.maintenanceList.innerHTML = state.maintenance.items
+      .map((item) => {
+        const used = Math.max(0, odo - (item.lastDoneKm || 0));
+        const rem = item.intervalKm - used;
+        const pct = Math.max(0, Math.min(100, (rem / item.intervalKm) * 100));
+        const barCls = rem <= 0 ? 'danger' : rem <= 800 ? 'warn' : '';
+        const remText = rem <= 0
+          ? `Vencido por ${Math.abs(rem).toLocaleString()} km`
+          : `Faltan ${rem.toLocaleString()} km`;
+        return `
+          <div class="maint-item">
+            <div class="maint-item-top">
+              <div>
+                <div class="maint-name">${item.name}</div>
+                <div class="maint-meta">${remText} · ${item.obdLink}</div>
+              </div>
+              <button class="maint-done-btn" data-done-id="${item.id}">✓ Hecho</button>
+            </div>
+            <div class="progress-rail">
+              <div class="progress-fill ${barCls}" style="width:${Math.max(3, pct)}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  renderSystem() {
+    this.el.brakeSensSlider.value = state.settings.brakeSensitivity;
+    this.el.brakeSensVal.textContent = SENS_LABELS[state.settings.brakeSensitivity] || 'Media';
+    this.el.toggleSpeed.checked = state.settings.showSpeedometer;
+    this.el.toggleAutoSimplify.checked = state.settings.autoSimplify;
+    this.el.wakelockBadge.textContent = state.live.wakeLockActive ? 'Activo' : 'En espera';
+    this.el.wakelockBadge.className = state.live.wakeLockActive ? 'pill-ok' : 'pill-muted';
+  }
+}

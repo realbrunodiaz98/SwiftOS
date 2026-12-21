@@ -1,0 +1,327 @@
+// SwiftOS Centralized Reactive State + localStorage Persistence
+
+const STORAGE_KEY = 'swiftos_state_v1';
+
+export const PAINT_PRESETS = [
+  { id: 'factory_grey', name: 'Gris Agencia', color: '#7b8491', finish: 'gloss' },
+  { id: 'liquid_chrome', name: 'Cromo Líquido', color: '#e6edf7', finish: 'chrome' },
+  { id: 'chameleon', name: 'Camaleón', color: '#3b6dff', finish: 'chameleon' },
+  { id: 'stealth_matte', name: 'Negro Mate', color: '#1b1e24', finish: 'matte' },
+  { id: 'suzuki_red', name: 'Rojo Sport', color: '#c81e2b', finish: 'gloss' },
+  { id: 'electric_blue', name: 'Azul Eléctrico', color: '#1a6dff', finish: 'gloss' },
+  { id: 'champion_yellow', name: 'Amarillo Rally', color: '#e5b80b', finish: 'gloss' },
+  { id: 'pearl_white', name: 'Blanco Perla', color: '#eceff4', finish: 'gloss' }
+];
+
+export const WRAP_OPTIONS = [
+  { id: 'none', name: 'Limpio' },
+  { id: 'contrast_roof', name: 'Techo Negro' },
+  { id: 'stripes', name: 'Franjas Racing' },
+  { id: 'jdm_sport', name: 'Suzuki Sport' },
+  { id: 'camo', name: 'Camo Urbano' },
+  { id: 'stickers', name: 'Stickers Locos' }
+];
+
+export const RIM_OPTIONS = [
+  { id: 'silver', name: 'Plata', color: '#c7d0dc', metalness: 0.82, roughness: 0.24 },
+  { id: 'black', name: 'Negro', color: '#17191f', metalness: 0.55, roughness: 0.30 },
+  { id: 'bronze', name: 'Bronce', color: '#9c7344', metalness: 0.78, roughness: 0.28 },
+  { id: 'chrome', name: 'Cromo', color: '#edf3fc', metalness: 1.0, roughness: 0.06 }
+];
+
+// Default K12B (2015 Suzuki Swift 1.2) Preventive Maintenance Schedule
+const DEFAULT_MAINTENANCE = [
+  {
+    id: 'oil',
+    name: 'Aceite de Motor (5W-30 / 0W-20) + Filtro',
+    intervalKm: 5000,
+    lastDoneKm: 112000,
+    obdLink: 'Temperatura y carga del motor',
+    note: 'Recomendado cada 5,000 km en tráfico de ciudad'
+  },
+  {
+    id: 'air_filter',
+    name: 'Filtro de Aire Motor K12B',
+    intervalKm: 15000,
+    lastDoneKm: 105000,
+    obdLink: 'Afecta mezcla LTFT / consumo',
+    note: 'Revisar antes si manejas en terracería o polvo'
+  },
+  {
+    id: 'spark_plugs',
+    name: 'Bujías Iridio (NGK KR6AI / IKR6G11)',
+    intervalKm: 40000,
+    lastDoneKm: 95000,
+    obdLink: 'Afecta STFT/LTFT y suavidad de ralentí',
+    note: 'Las 4 bujías del K12B mantienen el torque y consumo óptimos'
+  },
+  {
+    id: 'coolant',
+    name: 'Refrigerante (Larga Vida Suzuki)',
+    intervalKm: 40000,
+    lastDoneKm: 90000,
+    obdLink: 'Monitoreado en vivo por PID Temp °C',
+    note: 'Mantener entre 85°C y 95°C en operación normal'
+  },
+  {
+    id: 'brakes',
+    name: 'Pastillas y Fluido de Frenos (DOT 4)',
+    intervalKm: 20000,
+    lastDoneKm: 102000,
+    obdLink: 'Seguridad en pendientes de Guatemala',
+    note: 'Purgar fluido cada 2 años por humedad'
+  },
+  {
+    id: 'tires',
+    name: 'Rotación y Alineación de Llantas',
+    intervalKm: 10000,
+    lastDoneKm: 108000,
+    obdLink: 'Estabilidad y eficiencia',
+    note: 'Presión típica Swift: 33 PSI adelante / 30 PSI atrás'
+  },
+  {
+    id: 'battery',
+    name: 'Batería 12V y Alternador',
+    intervalKm: 50000,
+    lastDoneKm: 88000,
+    obdLink: 'Monitoreado en vivo por PID Voltaje (V)',
+    note: 'Sano: 12.4V apagado / 13.6V–14.4V encendido'
+  }
+];
+
+function createDefaultPersisted() {
+  return {
+    toybox: {
+      presetId: 'liquid_chrome',
+      color: '#e6edf7',
+      finish: 'chrome', // gloss | matte | chrome | chameleon
+      wrap: 'contrast_roof',
+      rimId: 'black',
+      plate: 'P-SWIFT'
+    },
+    settings: {
+      showSpeedometer: true,
+      autoSimplify: true,
+      brakeSensitivity: 3, // 1 (low) to 5 (high)
+      pitchOffsetDeg: 0,
+      accelLonOffset: 0
+    },
+    maintenance: {
+      odometerKm: 115200,
+      items: DEFAULT_MAINTENANCE
+    }
+  };
+}
+
+function loadPersisted() {
+  const defaults = createDefaultPersisted();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      toybox: { ...defaults.toybox, ...(parsed.toybox || {}) },
+      settings: { ...defaults.settings, ...(parsed.settings || {}) },
+      maintenance: {
+        odometerKm: parsed.maintenance?.odometerKm ?? defaults.maintenance.odometerKm,
+        items: Array.isArray(parsed.maintenance?.items) && parsed.maintenance.items.length
+          ? parsed.maintenance.items
+          : defaults.maintenance.items
+      }
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+const persisted = loadPersisted();
+
+export const state = {
+  ...persisted,
+  // Live runtime state (not persisted)
+  live: {
+    speedKmh: 0,
+    altitudeM: null,
+    slopePct: 0,
+    pitchDeg: 0,
+    accelLonG: 0,
+    gpsAccuracyM: null,
+    gpsActive: false,
+    braking: false,
+    manualBrakeTest: false,
+    driving: false,
+    menuUnlockedWhileDriving: false,
+    simulating: false,
+    wakeLockActive: false
+  },
+  obd: {
+    status: 'disconnected', // disconnected | connecting | connected | simulated | error
+    deviceName: '',
+    coolantC: null,
+    voltageV: null,
+    rpm: null,
+    ecuSpeedKmh: null,
+    gear: 'N',
+    stftPct: null,
+    ltftPct: null,
+    throttlePct: null,
+    engineLoadPct: null,
+    dtcs: [],
+    lastError: ''
+  },
+  ui: {
+    activeTab: 'toybox' // toybox | health | system
+  }
+};
+
+const listeners = new Set();
+
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function notify(topic = 'all') {
+  for (const fn of listeners) {
+    try {
+      fn(topic, state);
+    } catch (e) {
+      console.error('[SwiftOS State Listener Error]', e);
+    }
+  }
+}
+
+export function savePersisted() {
+  try {
+    const payload = {
+      toybox: state.toybox,
+      settings: state.settings,
+      maintenance: state.maintenance
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {
+    console.warn('[SwiftOS] Failed saving state:', e);
+  }
+}
+
+export function exportBackupJson() {
+  return JSON.stringify(
+    {
+      app: 'SwiftOS',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      toybox: state.toybox,
+      settings: state.settings,
+      maintenance: state.maintenance
+    },
+    null,
+    2
+  );
+}
+
+export function importBackupJson(jsonText) {
+  const parsed = JSON.parse(jsonText);
+  if (!parsed || typeof parsed !== 'object') throw new Error('Archivo inválido');
+  if (parsed.toybox) Object.assign(state.toybox, parsed.toybox);
+  if (parsed.settings) Object.assign(state.settings, parsed.settings);
+  if (parsed.maintenance) {
+    if (typeof parsed.maintenance.odometerKm === 'number') {
+      state.maintenance.odometerKm = parsed.maintenance.odometerKm;
+    }
+    if (Array.isArray(parsed.maintenance.items) && parsed.maintenance.items.length) {
+      state.maintenance.items = parsed.maintenance.items;
+    }
+  }
+  savePersisted();
+  notify('all');
+}
+
+export function computeK12BHealth() {
+  const alerts = [];
+  let score = 100;
+
+  // 1. Live OBD-II diagnostic checks (when connected or simulated)
+  const obdActive = state.obd.status === 'connected' || state.obd.status === 'simulated';
+  if (obdActive) {
+    if (state.obd.coolantC !== null) {
+      if (state.obd.coolantC >= 102) {
+        score -= 30;
+        alerts.push({
+          level: 'danger',
+          title: `Sobrecalentamiento (${state.obd.coolantC}°C)`,
+          detail: 'Detente en lugar seguro. Revisa nivel de refrigerante, ventilador y termostato.'
+        });
+      } else if (state.obd.coolantC >= 97) {
+        score -= 12;
+        alerts.push({
+          level: 'warn',
+          title: `Refrigerante elevado (${state.obd.coolantC}°C)`,
+          detail: 'Por encima del rango ideal (85–95°C). Vigila en subidas o tráfico pesado.'
+        });
+      }
+    }
+
+    if (state.obd.voltageV !== null && (state.obd.rpm || 0) > 400) {
+      if (state.obd.voltageV < 13.0) {
+        score -= 22;
+        alerts.push({
+          level: 'danger',
+          title: `Voltaje bajo con motor encendido (${state.obd.voltageV.toFixed(1)}V)`,
+          detail: 'Posible falla de alternador, banda floja o batería agotada.'
+        });
+      } else if (state.obd.voltageV > 14.9) {
+        score -= 15;
+        alerts.push({
+          level: 'warn',
+          title: `Sobrevoltaje del alternador (${state.obd.voltageV.toFixed(1)}V)`,
+          detail: 'Revisar regulador de voltaje del alternador.'
+        });
+      }
+    }
+
+    if (state.obd.ltftPct !== null && Math.abs(state.obd.ltftPct) > 10) {
+      score -= 12;
+      alerts.push({
+        level: 'warn',
+        title: `Ajuste de mezcla LTFT fuera de rango (${state.obd.ltftPct > 0 ? '+' : ''}${state.obd.ltftPct.toFixed(1)}%)`,
+        detail: 'Revisa filtro de aire, bujías K12B, sensor MAF o posible fuga de vacío.'
+      });
+    }
+
+    if (state.obd.dtcs && state.obd.dtcs.length > 0) {
+      score -= 20;
+      alerts.push({
+        level: 'danger',
+        title: `${state.obd.dtcs.length} código(s) DTC activos: ${state.obd.dtcs.join(', ')}`,
+        detail: 'Puedes confirmar detalles con tu escáner Foxwell NT301 o SZ Viewer.'
+      });
+    }
+  }
+
+  // 2. Maintenance interval checks
+  const odo = state.maintenance.odometerKm || 0;
+  let nextService = null;
+  let minRemaining = Infinity;
+
+  for (const item of state.maintenance.items) {
+    const used = Math.max(0, odo - (item.lastDoneKm || 0));
+    const remaining = item.intervalKm - used;
+    if (remaining < minRemaining) {
+      minRemaining = remaining;
+      nextService = { ...item, remaining, pctLeft: Math.max(0, Math.min(100, (remaining / item.intervalKm) * 100)) };
+    }
+    if (remaining <= 0) {
+      score -= 10;
+      alerts.push({
+        level: 'warn',
+        title: `Servicio vencido: ${item.name}`,
+        detail: `Excedido por ${Math.abs(remaining).toLocaleString()} km.`
+      });
+    } else if (remaining <= 600) {
+      score -= 4;
+    }
+  }
+
+  score = Math.max(15, Math.min(100, Math.round(score)));
+  return { score, alerts, nextService };
+}
