@@ -1,10 +1,10 @@
 /* SwiftOS — Tesla Model 3 v12 Full-Bleed Dark Studio Theme */
 
 :root {
-  --bg-deep: #0b0c10;
-  --bg-panel: rgba(18, 20, 27, 0.58);
-  --bg-card: rgba(255, 255, 255, 0.045);
-  --bg-card-hover: rgba(255, 255, 255, 0.08);
+  --bg-deep: #15171d;
+  --bg-panel: rgba(20, 23, 30, 0.84);
+  --bg-card: rgba(255, 255, 255, 0.05);
+  --bg-card-hover: rgba(255, 255, 255, 0.09);
   --border-hairline: rgba(255, 255, 255, 0.085);
   --border-strong: rgba(255, 255, 255, 0.16);
   --text-primary: #f4f6fa;
@@ -393,7 +393,7 @@ html, body {
   max-width: 360px;
 }
 
-/* RIGHT: Floating Frosted Glass Panel (No hard split line!) */
+/* RIGHT: Floating Glass Panel (GPU-friendly — no heavy 26px blur over WebGL!) */
 .side-pane {
   position: absolute;
   top: 56px;
@@ -404,19 +404,19 @@ html, body {
   flex-direction: column;
   min-height: 0;
   background: var(--bg-panel);
-  backdrop-filter: blur(26px) saturate(135%);
-  -webkit-backdrop-filter: blur(26px) saturate(135%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-xl);
-  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   overflow: hidden;
   z-index: 15;
-  transition: width 0.35s ease, background 0.35s ease, border-color 0.35s ease;
+  transition: width 0.3s ease, background 0.3s ease;
 }
 
 .mode-driving .side-pane {
   width: min(33%, 390px);
-  background: rgba(15, 17, 23, 0.48);
+  background: rgba(18, 20, 27, 0.74);
 }
 
 .panel-view {
