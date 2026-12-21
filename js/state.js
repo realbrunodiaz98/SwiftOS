@@ -3,14 +3,14 @@
 const STORAGE_KEY = 'swiftos_state_v1';
 
 export const PAINT_PRESETS = [
-  { id: 'factory_grey', name: 'Gris Agencia', color: '#7b8491', finish: 'gloss' },
-  { id: 'liquid_chrome', name: 'Cromo Líquido', color: '#e6edf7', finish: 'chrome' },
+  { id: 'factory_grey', name: 'Gris Agencia', color: '#6b7482', finish: 'gloss' },
+  { id: 'liquid_chrome', name: 'Cromo Líquido', color: '#c4cddb', finish: 'chrome' },
   { id: 'chameleon', name: 'Camaleón', color: '#3b6dff', finish: 'chameleon' },
-  { id: 'stealth_matte', name: 'Negro Mate', color: '#1b1e24', finish: 'matte' },
-  { id: 'suzuki_red', name: 'Rojo Sport', color: '#c81e2b', finish: 'gloss' },
-  { id: 'electric_blue', name: 'Azul Eléctrico', color: '#1a6dff', finish: 'gloss' },
-  { id: 'champion_yellow', name: 'Amarillo Rally', color: '#e5b80b', finish: 'gloss' },
-  { id: 'pearl_white', name: 'Blanco Perla', color: '#eceff4', finish: 'gloss' }
+  { id: 'stealth_matte', name: 'Negro Mate', color: '#181b21', finish: 'matte' },
+  { id: 'suzuki_red', name: 'Rojo Sport', color: '#d41324', finish: 'gloss' },
+  { id: 'electric_blue', name: 'Azul Eléctrico', color: '#1658e8', finish: 'gloss' },
+  { id: 'champion_yellow', name: 'Amarillo Rally', color: '#e5b206', finish: 'gloss' },
+  { id: 'pearl_white', name: 'Blanco Perla', color: '#e6eaf2', finish: 'gloss' }
 ];
 
 export const WRAP_OPTIONS = [
