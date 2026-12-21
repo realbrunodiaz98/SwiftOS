@@ -11,6 +11,14 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="stylesheet" href="./css/styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
 <body>
   <div id="app" class="app-shell mode-stopped">
@@ -381,6 +389,9 @@
                     <input type="file" id="import-data-input" accept="application/json" hidden>
                   </label>
                 </div>
+              </div>
+              <div class="obd-sub" style="padding-top:6px;border-top:1px solid rgba(255,255,255,0.06);">
+                Modelo 3D: "Suzuki Swift" por <strong>r34maxpro</strong> (Licencia CC Attribution).
               </div>
             </div>
           </div>

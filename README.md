@@ -39,3 +39,7 @@ Con **MacroDroid** en tu Celero 5G Tab:
 - **Restricción:** No conectado al Wi-Fi de casa
 - **Acciones:** Subir brillo + Abrir app **SwiftOS**
 - *(Otra macro al desconectar cargador: esperar 20s y apagar pantalla).*
+
+## Créditos
+- Modelo 3D: **"Suzuki Swift"** por [r34maxpro](https://sketchfab.com/r34maxpro), bajo licencia [Creative Commons Attribution (CC BY)](https://creativecommons.org/licenses/by/4.0/).
+

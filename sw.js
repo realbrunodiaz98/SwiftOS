@@ -1,10 +1,11 @@
-const CACHE_NAME = 'swiftos-v1.0.0';
+const CACHE_NAME = 'swiftos-v1.1.0';
 
 const LOCAL_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icons/icon.svg',
+  './suzuki_swift.glb',
   './css/styles.css',
   './js/state.js',
   './js/scene3d.js',
@@ -15,7 +16,9 @@ const LOCAL_ASSETS = [
 ];
 
 const EXTERNAL_ASSETS = [
-  'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js'
 ];
 
 self.addEventListener('install', (event) => {
