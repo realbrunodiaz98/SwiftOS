@@ -12,9 +12,10 @@ export class SwiftScene3D {
     this.disposed = false;
 
     // Camera orbit angles (radians)
-    this.targetAzimuth = -0.56; // Rear 3/4 showcase angle
-    this.targetPolar = 1.25;
-    this.targetDist = 6.75;
+    // Default Parked view: Front-Left 3/4 showcase (just like Tesla Model 3 v12!)
+    this.targetAzimuth = -2.42;
+    this.targetPolar = 1.26;
+    this.targetDist = 6.35;
 
     this.azimuth = this.targetAzimuth;
     this.polar = this.targetPolar;
@@ -209,41 +210,45 @@ export class SwiftScene3D {
   }
 
   buildStudioFloorAndLanes() {
-    // 1. Real glossy dark Tesla-studio floor reflection (Reflector at 512x512 = crisp + fast on tablet!)
+    // 1. Circular dark glossy floor reflector (only directly beneath the Swift — never a square!)
     if (Reflector) {
-      const mirrorGeo = new THREE.PlaneGeometry(18, 18);
+      const mirrorGeo = new THREE.CircleGeometry(7.2, 64);
       const reflector = new Reflector(mirrorGeo, {
         clipBias: 0.003,
         textureWidth: 512,
         textureHeight: 512,
-        color: 0x525763
+        color: 0x454a56
       });
       reflector.rotation.x = -Math.PI / 2;
       reflector.position.y = -0.004;
       this.scene.add(reflector);
     }
 
-    // 2. Seamless dark studio veil over the reflector:
-    //    Center lets ~30% subtle car reflection show through; fades smoothly to 100% #0b0c10 (ZERO hard cut!)
+    // 2. Seamless circular dark studio veil with EXACT sRGB #0b0c10 match & toneMapped:false
+    //    -> 100% invisible edge against scene.background (#0b0c10) from EVERY angle and in motion!
     const veilCanvas = document.createElement('canvas');
     veilCanvas.width = 512;
     veilCanvas.height = 512;
     const vctx = veilCanvas.getContext('2d');
-    const vgrad = vctx.createRadialGradient(256, 256, 20, 256, 256, 240);
-    vgrad.addColorStop(0, 'rgba(11, 12, 16, 0.68)');
-    vgrad.addColorStop(0.28, 'rgba(11, 12, 16, 0.80)');
-    vgrad.addColorStop(0.58, 'rgba(11, 12, 16, 0.96)');
-    vgrad.addColorStop(1, 'rgba(11, 12, 16, 1.0)');
+    const vgrad = vctx.createRadialGradient(256, 256, 18, 256, 256, 248);
+    vgrad.addColorStop(0.0, 'rgba(11, 12, 16, 0.62)');
+    vgrad.addColorStop(0.32, 'rgba(11, 12, 16, 0.80)');
+    vgrad.addColorStop(0.62, 'rgba(11, 12, 16, 0.97)');
+    vgrad.addColorStop(0.80, 'rgba(11, 12, 16, 1.0)');
+    vgrad.addColorStop(1.0, 'rgba(11, 12, 16, 1.0)');
     vctx.fillStyle = vgrad;
     vctx.fillRect(0, 0, 512, 512);
 
     const veilTex = new THREE.CanvasTexture(veilCanvas);
+    veilTex.colorSpace = THREE.SRGBColorSpace;
     const veilMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(18.5, 18.5),
+      new THREE.CircleGeometry(7.6, 64),
       new THREE.MeshBasicMaterial({
         map: veilTex,
         transparent: true,
-        depthWrite: false
+        depthWrite: false,
+        toneMapped: false,
+        fog: false
       })
     );
     veilMesh.rotation.x = -Math.PI / 2;
@@ -260,20 +265,22 @@ export class SwiftScene3D {
     lineCanvas.height = 512;
     const lctx = lineCanvas.getContext('2d');
     const lgrad = lctx.createLinearGradient(0, 0, 0, 512);
-    lgrad.addColorStop(0, 'rgba(180, 196, 224, 0)');
-    lgrad.addColorStop(0.22, 'rgba(180, 196, 224, 0.42)');
-    lgrad.addColorStop(0.52, 'rgba(220, 232, 250, 0.62)');
-    lgrad.addColorStop(0.80, 'rgba(180, 196, 224, 0.35)');
-    lgrad.addColorStop(1, 'rgba(180, 196, 224, 0)');
+    lgrad.addColorStop(0, 'rgba(190, 206, 232, 0)');
+    lgrad.addColorStop(0.24, 'rgba(190, 206, 232, 0.40)');
+    lgrad.addColorStop(0.52, 'rgba(226, 236, 252, 0.62)');
+    lgrad.addColorStop(0.82, 'rgba(190, 206, 232, 0.30)');
+    lgrad.addColorStop(1, 'rgba(190, 206, 232, 0)');
     lctx.fillStyle = lgrad;
     lctx.fillRect(0, 0, 16, 512);
 
     const laneLineTex = new THREE.CanvasTexture(lineCanvas);
+    laneLineTex.colorSpace = THREE.SRGBColorSpace;
     const laneLineMat = new THREE.MeshBasicMaterial({
       map: laneLineTex,
       transparent: true,
       opacity: 0,
-      depthWrite: false
+      depthWrite: false,
+      toneMapped: false
     });
     this.laneFadeMaterials.push({ mat: laneLineMat, maxOpacity: 0.72 });
 
@@ -294,7 +301,8 @@ export class SwiftScene3D {
       color: 0x8ea2c4,
       transparent: true,
       opacity: 0,
-      depthWrite: false
+      depthWrite: false,
+      toneMapped: false
     });
     this.laneFadeMaterials.push({ mat: dashMat, maxOpacity: 0.32 });
 
@@ -547,13 +555,31 @@ export class SwiftScene3D {
           return;
         }
 
-        // D. HEADLIGHTS / GRILLE ACCENT (clean natural glass/chrome finish)
+        // D. HEADLIGHTS + FRONT GRILLES (split center grilles -> Stealth Black, keep outer headlights crystal!)
         if (meshName.includes('headlight') || matName === 'new_material_4_d1') {
+          this.applyBlackoutGrilleSplit(obj, finalBox, finalSize);
+          return;
+        }
+
+        // D2. A/B PILLARS, WINDOW TRIM & ROOF RAILS ("v_black_d1_0") -> Deep Gloss/Satin Black!
+        if (meshName.includes('v_black') || matName === 'black_d1') {
+          obj.material = new THREE.MeshPhysicalMaterial({
+            color: 0x090b0f,
+            metalness: 0.22,
+            roughness: 0.20,
+            clearcoat: 0.85,
+            clearcoatRoughness: 0.10,
+            envMapIntensity: 1.3
+          });
+          return;
+        }
+
+        // D3. FRONT GRILLE MESH & TRIM ("grill_prt__New_Material_3_d2_0" / "Mat_sentinel_001") -> Stealth Black!
+        if (meshName.startsWith('grill_prt__') && !matName.includes('body')) {
           const mat = obj.material.clone();
-          mat.emissive = new THREE.Color(0xcde2ff);
-          mat.emissiveIntensity = 0.08;
-          mat.roughness = 0.14;
-          mat.metalness = 0.2;
+          mat.color.set(0x161920);
+          mat.roughness = 0.34;
+          mat.metalness = 0.28;
           obj.material = mat;
           return;
         }
@@ -687,6 +713,93 @@ export class SwiftScene3D {
 
     mesh.geometry = newGeo;
     mesh.material = [this.bodyMaterial, this.roofMaterial];
+  }
+
+  applyBlackoutGrilleSplit(mesh, carBox, carSize) {
+    // Keeps the left/right crystal headlights intact while turning the center upper & lower grilles
+    // and chrome fog bezels into sleek stealth black!
+    let srcGeo = mesh.geometry;
+    if (!srcGeo.attributes.normal) srcGeo.computeVertexNormals();
+    const geo = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+
+    mesh.updateWorldMatrix(true, false);
+    const matWorld = mesh.matrixWorld;
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    const count = pos.count;
+    const vWorld = new THREE.Vector3();
+
+    const lightPos = [], lightNorm = [], lightUv = [];
+    const grillePos = [], grilleNorm = [], grilleUv = [];
+
+    for (let i = 0; i < count; i += 3) {
+      let avgX = 0, avgY = 0, avgZ = 0;
+      for (let k = 0; k < 3; k++) {
+        vWorld.fromBufferAttribute(pos, i + k).applyMatrix4(matWorld);
+        avgX += vWorld.x;
+        avgY += vWorld.y;
+        avgZ += vWorld.z;
+      }
+      avgX /= 3;
+      avgY /= 3;
+      avgZ /= 3;
+
+      // Center upper & lower honeycomb grilles (|x| < 0.49) OR lower fog-bezel trim (y < 0.47) -> Stealth Black
+      const isCenterGrille = Math.abs(avgX) < carSize.x * 0.29 && avgZ > 0;
+      const isLowerTrim = avgY < carBox.min.y + carSize.y * 0.28 && Math.abs(avgX) > carSize.x * 0.34;
+      const toBlack = isCenterGrille || isLowerTrim;
+
+      const tPos = toBlack ? grillePos : lightPos;
+      const tNorm = toBlack ? grilleNorm : lightNorm;
+      const tUv = toBlack ? grilleUv : lightUv;
+
+      for (let k = 0; k < 3; k++) {
+        tPos.push(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k));
+        tNorm.push(norm.getX(i + k), norm.getY(i + k), norm.getZ(i + k));
+        if (uv) tUv.push(uv.getX(i + k), uv.getY(i + k));
+      }
+    }
+
+    const lightCount = lightPos.length / 3;
+    const grilleCount = grillePos.length / 3;
+
+    const mergedPos = new Float32Array(lightPos.length + grillePos.length);
+    mergedPos.set(lightPos, 0);
+    mergedPos.set(grillePos, lightPos.length);
+
+    const mergedNorm = new Float32Array(lightNorm.length + grilleNorm.length);
+    mergedNorm.set(lightNorm, 0);
+    mergedNorm.set(grilleNorm, lightNorm.length);
+
+    const newGeo = new THREE.BufferGeometry();
+    newGeo.setAttribute('position', new THREE.BufferAttribute(mergedPos, 3));
+    newGeo.setAttribute('normal', new THREE.BufferAttribute(mergedNorm, 3));
+    if (uv) {
+      const mergedUv = new Float32Array(lightUv.length + grilleUv.length);
+      mergedUv.set(lightUv, 0);
+      mergedUv.set(grilleUv, lightUv.length);
+      newGeo.setAttribute('uv', new THREE.BufferAttribute(mergedUv, 2));
+    }
+    newGeo.clearGroups();
+    newGeo.addGroup(0, lightCount, 0);
+    newGeo.addGroup(lightCount, grilleCount, 1);
+
+    const headlightMat = mesh.material.clone();
+    headlightMat.emissive = new THREE.Color(0xdceaff);
+    headlightMat.emissiveIntensity = 0.06;
+    headlightMat.roughness = 0.12;
+    headlightMat.metalness = 0.15;
+
+    const blackoutGrilleMat = mesh.material.clone();
+    blackoutGrilleMat.color.set(0x161922);
+    blackoutGrilleMat.emissive = new THREE.Color(0x000000);
+    blackoutGrilleMat.emissiveIntensity = 0;
+    blackoutGrilleMat.roughness = 0.36;
+    blackoutGrilleMat.metalness = 0.35;
+
+    mesh.geometry = newGeo;
+    mesh.material = [headlightMat, blackoutGrilleMat];
   }
 
   addBrakeLightHalos(carBox, carSize) {
@@ -977,11 +1090,11 @@ export class SwiftScene3D {
     if (state.live.driving) {
       this.targetAzimuth = -0.30;
       this.targetPolar = 1.26;
-      this.targetDist = 6.45;
+      this.targetDist = 6.35;
     } else {
-      this.targetAzimuth = -0.56;
-      this.targetPolar = 1.25;
-      this.targetDist = 6.75;
+      this.targetAzimuth = -2.42;
+      this.targetPolar = 1.26;
+      this.targetDist = 6.35;
     }
     this.velAzimuth = 0;
     this.velPolar = 0;
