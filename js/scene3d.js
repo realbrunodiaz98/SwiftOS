@@ -42,6 +42,7 @@ export class SwiftScene3D {
     this.rimMaterial = null;
     this.seatMaterial = null;
     this.interiorTrimMaterial = null;
+    this.headlightGlassMat = null;
     this.rimMaterials = [];
     this.tailLightMaterials = [];
     this.brakeHalos = [];
@@ -53,7 +54,6 @@ export class SwiftScene3D {
     this.laneGroup = null;
     this.laneFadeMaterials = [];
     this.wheels = []; // { node, spinDir }
-    this.laneDashes = [];
     this.plateTexture = null;
     this.plateCanvas = null;
     this.bodyWrapTexture = null;
@@ -319,44 +319,19 @@ export class SwiftScene3D {
     });
     this.laneFadeMaterials.push({ mat: laneLineMat, maxOpacity: 0.65 });
 
-    // Proper full-width single lane boundaries at ±1.92m (clean, NO outer side dashed lanes!)
-    const laneGeo = new THREE.PlaneGeometry(0.055, 44);
+    // Clean minimalist single lane: ONLY two crisp continuous white lines (no dashed overlays!)
+    const laneGeo = new THREE.PlaneGeometry(0.055, 52);
     const leftLane = new THREE.Mesh(laneGeo, laneLineMat);
     leftLane.rotation.x = -Math.PI / 2;
-    leftLane.position.set(-1.92, 0.006, 0);
+    leftLane.position.set(-1.85, 0.008, 2.0);
+    leftLane.renderOrder = 3;
     this.laneGroup.add(leftLane);
 
     const rightLane = new THREE.Mesh(laneGeo, laneLineMat);
     rightLane.rotation.x = -Math.PI / 2;
-    rightLane.position.set(1.92, 0.006, 0);
+    rightLane.position.set(1.85, 0.008, 2.0);
+    rightLane.renderOrder = 3;
     this.laneGroup.add(rightLane);
-
-    // Subtle motion beads traveling along the 2 main lane lines so forward speed feels crisp!
-    const pulseGeo = new THREE.PlaneGeometry(0.075, 1.35);
-    const pulseMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      toneMapped: false
-    });
-    this.laneFadeMaterials.push({ mat: pulseMat, maxOpacity: 0.26 });
-
-    this.laneDashes = [];
-    for (let i = -4; i <= 6; i++) {
-      const z = i * 5.2;
-      const pL = new THREE.Mesh(pulseGeo, pulseMat);
-      pL.rotation.x = -Math.PI / 2;
-      pL.position.set(-1.92, 0.007, z);
-      this.laneGroup.add(pL);
-
-      const pR = new THREE.Mesh(pulseGeo, pulseMat);
-      pR.rotation.x = -Math.PI / 2;
-      pR.position.set(1.92, 0.007, z);
-      this.laneGroup.add(pR);
-
-      this.laneDashes.push(pL, pR);
-    }
 
     // Soft red brake reflection glow on floor behind bumper
     const glowTex = this.createRadialGlowTexture('rgba(255, 32, 52, 0.72)', 'rgba(255, 20, 40, 0.18)');
@@ -843,12 +818,13 @@ export class SwiftScene3D {
     newGeo.addGroup(lightCount, grilleCount, 1);
 
     const headlightMat = mesh.material.clone();
-    // Subtle smoked projector housing so the modern white LED DRLs pop cleanly!
-    headlightMat.color.set(0x7c8698);
-    headlightMat.emissive = new THREE.Color(0xcce6ff);
-    headlightMat.emissiveIntensity = 0.14;
+    // Clean modern crystal LED housing (emissive toggles cleanly with ☀ LED!)
+    headlightMat.color.set(0x8894a8);
+    headlightMat.emissive = new THREE.Color(0xdceeff);
+    headlightMat.emissiveIntensity = 0.65;
     headlightMat.roughness = 0.10;
-    headlightMat.metalness = 0.25;
+    headlightMat.metalness = 0.22;
+    this.headlightGlassMat = headlightMat;
 
     const blackoutGrilleMat = mesh.material.clone();
     blackoutGrilleMat.color.set(0x0b0d13);
@@ -929,108 +905,105 @@ export class SwiftScene3D {
   }
 
   addModernLEDHeadlights(carBox, carSize) {
-    // Sleek modern ice-white LED DRL signature + projector glow + soft floor projection beams!
+    // Clean, realistic LED glow seated flush inside each headlight + organic seamless floor light pool!
+    // (NO protruding bars outside fenders, NO rectangular plane edges on the floor!)
     this.headlightGroup = new THREE.Group();
     this.carGroup.add(this.headlightGroup);
 
-    const ledMat = new THREE.MeshBasicMaterial({
-      color: 0xf4f9ff,
-      toneMapped: false
-    });
+    const ledGlowTex = this.createRadialGlowTexture('rgba(240, 248, 255, 0.88)', 'rgba(185, 220, 255, 0.20)');
+    const fogGlowTex = this.createRadialGlowTexture('rgba(240, 248, 255, 0.78)', 'rgba(185, 220, 255, 0.16)');
 
-    const ledGlowTex = this.createRadialGlowTexture('rgba(235, 246, 255, 0.95)', 'rgba(175, 215, 255, 0.30)');
-    const fogGlowTex = this.createRadialGlowTexture('rgba(240, 248, 255, 0.90)', 'rgba(180, 215, 255, 0.24)');
-
-    const yHead = carBox.min.y + carSize.y * 0.44;
-    const zHead = carBox.max.z - carSize.z * 0.11;
-    const xHead = carSize.x * 0.355;
+    const yHead = carBox.min.y + carSize.y * 0.43;
+    const zHead = carBox.max.z - carSize.z * 0.085;
+    const xHead = carSize.x * 0.305; // Tucked cleanly inside the headlight lens!
 
     const yFog = carBox.min.y + carSize.y * 0.205;
-    const zFog = carBox.max.z - carSize.z * 0.04;
-    const xFog = carSize.x * 0.35;
+    const zFog = carBox.max.z - carSize.z * 0.035;
+    const xFog = carSize.x * 0.325;
 
     [-1, 1].forEach((side) => {
-      // Modern LED DRL swept signature strip along bottom-outer edge of headlight
-      const drlBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.024, 0.03), ledMat);
-      drlBar.position.set(side * xHead, yHead - 0.03, zHead + 0.04);
-      drlBar.rotation.y = side * -0.46;
-      drlBar.rotation.z = side * 0.24;
-      this.headlightGroup.add(drlBar);
-
-      // LED Projector Lens Core
-      const lens = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), ledMat);
-      lens.scale.set(1.0, 0.95, 0.5);
-      lens.position.set(side * (xHead - 0.02), yHead + 0.02, zHead + 0.02);
-      this.headlightGroup.add(lens);
-
-      // Crisp LED Projector Bloom Halo
+      // Soft LED glow centered directly over each headlight lens
       const halo = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: ledGlowTex,
-          color: 0xe6f2ff,
+          color: 0xeaf4ff,
           transparent: true,
-          opacity: 0.82,
+          opacity: 0.72,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
           toneMapped: false
         })
       );
-      halo.position.set(side * xHead, yHead + 0.01, zHead + 0.10);
-      halo.scale.set(0.68, 0.44, 1);
+      halo.position.set(side * xHead, yHead, zHead);
+      halo.scale.set(0.46, 0.32, 1);
       this.headlightGroup.add(halo);
 
-      // Modern LED Fog Lamp dot + halo
+      // Subtle LED fog lamp glow inside fog bezel
       const fogHalo = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: fogGlowTex,
           color: 0xeef6ff,
           transparent: true,
-          opacity: 0.68,
+          opacity: 0.55,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
           toneMapped: false
         })
       );
-      fogHalo.position.set(side * xFog, yFog, zFog + 0.06);
-      fogHalo.scale.set(0.30, 0.24, 1);
+      fogHalo.position.set(side * xFog, yFog, zFog);
+      fogHalo.scale.set(0.22, 0.18, 1);
       this.headlightGroup.add(fogHalo);
     });
 
-    // Soft realistic LED Headlight Beams projected forward onto the dark studio floor!
-    // (Top of canvas = V=1 = -Z near bumper; bottom = V=0 = +Z projecting forward!)
-    const beamCanvas = document.createElement('canvas');
-    beamCanvas.width = 256;
-    beamCanvas.height = 512;
-    const bctx = beamCanvas.getContext('2d');
-    const bgrad = bctx.createRadialGradient(128, 22, 10, 128, 170, 320);
-    bgrad.addColorStop(0.0, 'rgba(225, 240, 255, 0.44)');
-    bgrad.addColorStop(0.32, 'rgba(195, 220, 255, 0.18)');
-    bgrad.addColorStop(0.68, 'rgba(165, 198, 245, 0.04)');
-    bgrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-    bctx.fillStyle = bgrad;
-    bctx.fillRect(0, 0, 256, 512);
+    // Organic soft feathered headlight light pool on floor ahead of Swift
+    // Uses a centered radial ellipse that reaches 0% alpha WELL before the canvas edges -> ZERO rectangular cuts!
+    const poolCanvas = document.createElement('canvas');
+    poolCanvas.width = 512;
+    poolCanvas.height = 512;
+    const pctx = poolCanvas.getContext('2d');
+    pctx.clearRect(0, 0, 512, 512);
 
-    const beamTex = new THREE.CanvasTexture(beamCanvas);
-    beamTex.colorSpace = THREE.SRGBColorSpace;
-    const beamMat = new THREE.MeshBasicMaterial({
-      map: beamTex,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false
-    });
+    // Draw two overlapping soft circular light pools completely contained inside [0..512]
+    const drawSoftBeam = (cx, cy, rx, ry, peakAlpha) => {
+      pctx.save();
+      pctx.translate(cx, cy);
+      pctx.scale(1, ry / rx);
+      const g = pctx.createRadialGradient(0, 0, 4, 0, 0, rx);
+      g.addColorStop(0.0, `rgba(225, 238, 255, ${peakAlpha})`);
+      g.addColorStop(0.35, `rgba(195, 218, 250, ${peakAlpha * 0.45})`);
+      g.addColorStop(0.70, `rgba(165, 195, 235, ${peakAlpha * 0.10})`);
+      g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      pctx.fillStyle = g;
+      pctx.beginPath();
+      pctx.arc(0, 0, rx, 0, Math.PI * 2);
+      pctx.fill();
+      pctx.restore();
+    };
 
-    [-0.56, 0.56].forEach((bx) => {
-      const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 4.6), beamMat);
-      beam.rotation.x = -Math.PI / 2;
-      beam.position.set(bx, 0.008, carBox.max.z + 2.15);
-      this.headlightGroup.add(beam);
-    });
+    drawSoftBeam(186, 256, 130, 215, 0.24);
+    drawSoftBeam(326, 256, 130, 215, 0.24);
 
-    // Subtle front floor pool light so the glossy studio floor reflects the active LEDs
-    this.frontBeamLight = new THREE.PointLight(0xdcecff, 1.8, 6.5, 2);
-    this.frontBeamLight.position.set(0, 0.65, carBox.max.z + 0.85);
+    const poolTex = new THREE.CanvasTexture(poolCanvas);
+    poolTex.colorSpace = THREE.SRGBColorSpace;
+    const poolMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.6, 5.8),
+      new THREE.MeshBasicMaterial({
+        map: poolTex,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false
+      })
+    );
+    poolMesh.rotation.x = -Math.PI / 2;
+    poolMesh.position.set(0, 0.007, carBox.max.z + 2.35);
+    poolMesh.renderOrder = 2;
+    this.headlightGroup.add(poolMesh);
+
+    // Subtle real front light so the glossy floor reflects the headlights organically
+    this.frontBeamLight = new THREE.PointLight(0xdcecff, 1.4, 5.5, 2);
+    this.frontBeamLight.position.set(0, 0.55, carBox.max.z + 0.75);
     this.headlightGroup.add(this.frontBeamLight);
   }
 
@@ -1337,9 +1310,13 @@ export class SwiftScene3D {
       this.seatMaterial.needsUpdate = true;
     }
 
-    // Modern LED Headlights visibility
+    // Modern LED Headlights visibility + headlight lens emissive sync
+    const ledsOn = state.toybox.headlightsOn !== false;
     if (this.headlightGroup) {
-      this.headlightGroup.visible = state.toybox.headlightsOn !== false;
+      this.headlightGroup.visible = ledsOn;
+    }
+    if (this.headlightGlassMat) {
+      this.headlightGlassMat.emissiveIntensity = ledsOn ? 0.65 : 0.04;
     }
 
     this.updatePlateTexture(plate);
@@ -1347,9 +1324,9 @@ export class SwiftScene3D {
 
   resetCamera() {
     if (state.live.driving) {
-      this.targetAzimuth = -0.76;
-      this.targetPolar = 1.24;
-      this.targetDist = 6.25;
+      this.targetAzimuth = 0.68;  // ~40° rear-LEFT (driver side!) matching user reference!
+      this.targetPolar = 1.22;    // slightly elevated
+      this.targetDist = 7.35;     // slightly further back
     } else {
       this.targetAzimuth = -2.36;
       this.targetPolar = 1.43;
@@ -1479,15 +1456,9 @@ export class SwiftScene3D {
       this.studioAuraSprite.material.opacity += (targetAura - this.studioAuraSprite.material.opacity) * Math.min(1, dt * 3);
     }
 
-    // 2. Scroll highway dashes & spin the 4 real Suzuki Swift wheels
+    // 2. Spin the 4 real Suzuki Swift 3D wheels smoothly with speed
     if (speedMs > 0.1) {
       const moveZ = speedMs * dt;
-      for (const dash of this.laneDashes) {
-        dash.position.z -= moveZ;
-        if (dash.position.z < -26.0) {
-          dash.position.z += 67.6;
-        }
-      }
       const dTheta = moveZ / 0.31;
       for (const w of this.wheels) {
         w.node.rotation.x += dTheta * w.spinDir;
@@ -1532,11 +1503,11 @@ export class SwiftScene3D {
       }
     }
 
-    // 5. Camera Choreography: Low Hero Front 3/4 when STOPPED ↔ 45° Left-Rear slightly elevated when DRIVING
+    // 5. Camera Choreography: Low Hero Front 3/4 when STOPPED ↔ Rear-LEFT ~40° elevated when DRIVING
     if (isDriving) {
-      const chaseAzimuth = -0.76; // ~45° diagonal from rear-left!
-      const chasePolar = 1.24;    // slightly elevated above car roof
-      const chaseDist = 6.25 + Math.min(0.45, speedMs * 0.014);
+      const chaseAzimuth = 0.68;  // Positive azimuth = Driver (LEFT) rear side!
+      const chasePolar = 1.22;    // Slightly from above
+      const chaseDist = 7.35 + Math.min(0.45, speedMs * 0.014);
       let diff = ((chaseAzimuth - this.azimuth + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (diff < -Math.PI) diff += Math.PI * 2;
       this.azimuth += diff * Math.min(1, dt * 3.2);
