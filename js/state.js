@@ -7,10 +7,14 @@ export const PAINT_PRESETS = [
   { id: 'liquid_chrome', name: 'Cromo Líquido', color: '#c4cddb', finish: 'chrome' },
   { id: 'chameleon', name: 'Camaleón', color: '#3b6dff', finish: 'chameleon' },
   { id: 'stealth_matte', name: 'Negro Mate', color: '#181b21', finish: 'matte' },
+  { id: 'pearl_white', name: 'Blanco Perla', color: '#e6eaf2', finish: 'gloss' },
   { id: 'suzuki_red', name: 'Rojo Sport', color: '#d41324', finish: 'gloss' },
   { id: 'electric_blue', name: 'Azul Eléctrico', color: '#1658e8', finish: 'gloss' },
   { id: 'champion_yellow', name: 'Amarillo Rally', color: '#e5b206', finish: 'gloss' },
-  { id: 'pearl_white', name: 'Blanco Perla', color: '#e6eaf2', finish: 'gloss' }
+  { id: 'emerald_green', name: 'Verde Esmeralda', color: '#0d7a54', finish: 'gloss' },
+  { id: 'sunset_orange', name: 'Naranja Sunset', color: '#f05a1a', finish: 'gloss' },
+  { id: 'midnight_purple', name: 'Morado Midnight', color: '#6d28d9', finish: 'gloss' },
+  { id: 'sakura_pink', name: 'Rosa Neón', color: '#ec4899', finish: 'gloss' }
 ];
 
 export const WRAP_OPTIONS = [
@@ -22,11 +26,16 @@ export const WRAP_OPTIONS = [
   { id: 'stickers', name: 'Stickers Locos' }
 ];
 
+export const INTERIOR_OPTIONS = [
+  { id: 'black', name: 'Full Negro' },
+  { id: 'white', name: 'Blanco Tesla' }
+];
+
 export const RIM_OPTIONS = [
-  { id: 'silver', name: 'Plata', color: '#d8e0ec', metalness: 0.78, roughness: 0.22 },
-  { id: 'black', name: 'Negro', color: '#505868', metalness: 0.55, roughness: 0.28 },
-  { id: 'bronze', name: 'Bronce', color: '#b88b54', metalness: 0.75, roughness: 0.26 },
-  { id: 'chrome', name: 'Cromo', color: '#f4f8ff', metalness: 0.96, roughness: 0.08 }
+  { id: 'silver', name: 'Plata', color: '#d4dce8', metalness: 0.88, roughness: 0.18 },
+  { id: 'black', name: 'Negro', color: '#1e222b', metalness: 0.72, roughness: 0.24 },
+  { id: 'bronze', name: 'Bronce', color: '#a87d48', metalness: 0.85, roughness: 0.22 },
+  { id: 'chrome', name: 'Cromo', color: '#f0f5ff', metalness: 1.0, roughness: 0.05 }
 ];
 
 // Default K12B (2015 Suzuki Swift 1.2) Preventive Maintenance Schedule
@@ -93,10 +102,12 @@ function createDefaultPersisted() {
   return {
     toybox: {
       presetId: 'liquid_chrome',
-      color: '#e6edf7',
+      color: '#c4cddb',
       finish: 'chrome', // gloss | matte | chrome | chameleon
       wrap: 'contrast_roof',
       rimId: 'black',
+      interiorId: 'white', // black | white
+      headlightsOn: true,
       plate: 'P-SWIFT'
     },
     settings: {

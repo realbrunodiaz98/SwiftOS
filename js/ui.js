@@ -4,6 +4,7 @@ import {
   PAINT_PRESETS,
   WRAP_OPTIONS,
   RIM_OPTIONS,
+  INTERIOR_OPTIONS,
   savePersisted,
   notify,
   computeK12BHealth,
@@ -48,6 +49,7 @@ export class UIController {
       hudGearVal: document.getElementById('hud-gear-val'),
       brakePill: document.getElementById('brake-pill'),
       cameraHint: document.getElementById('camera-hint'),
+      btnToggleLights: document.getElementById('btn-toggle-lights'),
       btnHoldBrake: document.getElementById('btn-hold-brake'),
       btnResetCam: document.getElementById('btn-reset-cam'),
 
@@ -82,6 +84,7 @@ export class UIController {
       finishBtns: document.querySelectorAll('[data-finish-type]'),
       wrapOptions: document.getElementById('wrap-options'),
       rimOptions: document.getElementById('rim-options'),
+      interiorOptions: document.getElementById('interior-options'),
       plateInput: document.getElementById('plate-input'),
 
       healthOverallBadge: document.getElementById('health-overall-badge'),
@@ -119,13 +122,12 @@ export class UIController {
   }
 
   buildToyboxControls() {
-    // Paint Presets
+    // Minimalist color dots only (no text clutter!)
     this.el.paintPresets.innerHTML = PAINT_PRESETS.map((p) => {
       const orbClass = p.finish === 'chrome' ? 'chrome' : p.finish === 'chameleon' ? 'chameleon' : '';
       return `
-        <button class="paint-swatch" data-preset="${p.id}">
+        <button class="paint-swatch" data-preset="${p.id}" title="${p.name}" aria-label="${p.name}">
           <span class="swatch-orb ${orbClass}" style="background:${p.color}"></span>
-          <span>${p.name}</span>
         </button>
       `;
     }).join('');
@@ -138,6 +140,11 @@ export class UIController {
     // Rim Options
     this.el.rimOptions.innerHTML = RIM_OPTIONS.map((r) => `
       <button class="option-chip" data-rim="${r.id}">${r.name}</button>
+    `).join('');
+
+    // Interior Options (Full Negro / Blanco Tesla)
+    this.el.interiorOptions.innerHTML = INTERIOR_OPTIONS.map((opt) => `
+      <button class="option-chip" data-interior="${opt.id}">${opt.name}</button>
     `).join('');
   }
 
@@ -184,6 +191,14 @@ export class UIController {
     this.el.btnUnlockMenu.addEventListener('click', () => {
       state.live.menuUnlockedWhileDriving = true;
       this.renderMode();
+    });
+
+    // Toggle modern LED headlights
+    this.el.btnToggleLights.addEventListener('click', () => {
+      state.toybox.headlightsOn = !state.toybox.headlightsOn;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
     });
 
     // Manual Brake Lights Press-and-Hold Test
@@ -248,6 +263,16 @@ export class UIController {
       const btn = e.target.closest('[data-rim]');
       if (!btn) return;
       state.toybox.rimId = btn.dataset.rim;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Interior (Full Negro / Blanco Tesla)
+    this.el.interiorOptions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-interior]');
+      if (!btn) return;
+      state.toybox.interiorId = btn.dataset.interior;
       savePersisted();
       this.scene3d.updateAppearance();
       this.renderToyboxState();
@@ -433,6 +458,10 @@ export class UIController {
     this.el.rimOptions.querySelectorAll('[data-rim]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.rim === state.toybox.rimId);
     });
+    this.el.interiorOptions.querySelectorAll('[data-interior]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.interior === (state.toybox.interiorId || 'black'));
+    });
+    this.el.btnToggleLights.classList.toggle('active', state.toybox.headlightsOn !== false);
     if (document.activeElement !== this.el.plateInput) {
       this.el.plateInput.value = state.toybox.plate;
     }

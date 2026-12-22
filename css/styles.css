@@ -353,6 +353,12 @@ html, body {
   background: rgba(30, 38, 54, 0.85);
 }
 
+#btn-toggle-lights.active {
+  border-color: rgba(147, 197, 253, 0.55);
+  color: #e0f2fe;
+  background: rgba(59, 130, 246, 0.22);
+}
+
 #btn-hold-brake.active {
   border-color: rgba(255, 46, 67, 0.6);
   color: #ff808d;
@@ -766,43 +772,40 @@ html, body {
 
 .swatch-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 8px;
 }
 
 .paint-swatch {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 9px 6px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid var(--border-hairline);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 500;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.03);
+  border: 2px solid transparent;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .paint-swatch:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-primary);
+  transform: scale(1.08);
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .paint-swatch.active {
-  border-color: rgba(255, 255, 255, 0.55);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary);
+  border-color: #ffffff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.32);
+  transform: scale(1.06);
 }
 
 .swatch-orb {
-  width: 28px;
-  height: 28px;
+  width: 78%;
+  height: 78%;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.38), 0 2px 6px rgba(0, 0, 0, 0.55);
 }
 
 .swatch-orb.chrome {
@@ -872,6 +875,10 @@ html, body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 7px;
+}
+
+.chip-grid.two-col {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 .chip-grid.four-col {

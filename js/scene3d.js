@@ -39,9 +39,14 @@ export class SwiftScene3D {
     this.modelWrapper = null;
     this.bodyMaterial = null;
     this.roofMaterial = null;
+    this.rimMaterial = null;
+    this.seatMaterial = null;
+    this.interiorTrimMaterial = null;
     this.rimMaterials = [];
     this.tailLightMaterials = [];
     this.brakeHalos = [];
+    this.headlightGroup = null;
+    this.frontBeamLight = null;
     this.brakeRoadLight = null;
     this.brakeRoadGlowMesh = null;
     this.studioAuraSprite = null;
@@ -124,6 +129,27 @@ export class SwiftScene3D {
       clearcoat: 1.0,
       clearcoatRoughness: 0.06,
       envMapIntensity: 1.6
+    });
+
+    this.rimMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0x1e222b,
+      metalness: 0.78,
+      roughness: 0.22,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12,
+      envMapIntensity: 1.6
+    });
+
+    this.seatMaterial = new THREE.MeshStandardMaterial({
+      color: 0xeceff6,
+      roughness: 0.58,
+      metalness: 0.04
+    });
+
+    this.interiorTrimMaterial = new THREE.MeshStandardMaterial({
+      color: 0x151820,
+      roughness: 0.65,
+      metalness: 0.08
     });
 
     await this.loadSwiftGLB();
@@ -293,43 +319,43 @@ export class SwiftScene3D {
     });
     this.laneFadeMaterials.push({ mat: laneLineMat, maxOpacity: 0.65 });
 
-    // Proper full-width lane boundaries at ±1.95m (3.9m wide lane, Swift cleanly centered!)
-    const laneGeo = new THREE.PlaneGeometry(0.05, 44);
+    // Proper full-width single lane boundaries at ±1.92m (clean, NO outer side dashed lanes!)
+    const laneGeo = new THREE.PlaneGeometry(0.055, 44);
     const leftLane = new THREE.Mesh(laneGeo, laneLineMat);
     leftLane.rotation.x = -Math.PI / 2;
-    leftLane.position.set(-1.95, 0.006, 0);
+    leftLane.position.set(-1.92, 0.006, 0);
     this.laneGroup.add(leftLane);
 
     const rightLane = new THREE.Mesh(laneGeo, laneLineMat);
     rightLane.rotation.x = -Math.PI / 2;
-    rightLane.position.set(1.95, 0.006, 0);
+    rightLane.position.set(1.92, 0.006, 0);
     this.laneGroup.add(rightLane);
 
-    // Adjacent highway dashed lane markers at ±5.6m
-    const dashGeo = new THREE.PlaneGeometry(0.045, 2.1);
-    const dashMat = new THREE.MeshBasicMaterial({
-      color: 0xa4b6d6,
+    // Subtle motion beads traveling along the 2 main lane lines so forward speed feels crisp!
+    const pulseGeo = new THREE.PlaneGeometry(0.075, 1.35);
+    const pulseMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
       transparent: true,
       opacity: 0,
       depthWrite: false,
       toneMapped: false
     });
-    this.laneFadeMaterials.push({ mat: dashMat, maxOpacity: 0.28 });
+    this.laneFadeMaterials.push({ mat: pulseMat, maxOpacity: 0.26 });
 
     this.laneDashes = [];
-    for (let i = -5; i <= 7; i++) {
+    for (let i = -4; i <= 6; i++) {
       const z = i * 5.2;
-      const dL = new THREE.Mesh(dashGeo, dashMat);
-      dL.rotation.x = -Math.PI / 2;
-      dL.position.set(-5.6, 0.005, z);
-      this.laneGroup.add(dL);
+      const pL = new THREE.Mesh(pulseGeo, pulseMat);
+      pL.rotation.x = -Math.PI / 2;
+      pL.position.set(-1.92, 0.007, z);
+      this.laneGroup.add(pL);
 
-      const dR = new THREE.Mesh(dashGeo, dashMat);
-      dR.rotation.x = -Math.PI / 2;
-      dR.position.set(5.6, 0.005, z);
-      this.laneGroup.add(dR);
+      const pR = new THREE.Mesh(pulseGeo, pulseMat);
+      pR.rotation.x = -Math.PI / 2;
+      pR.position.set(1.92, 0.007, z);
+      this.laneGroup.add(pR);
 
-      this.laneDashes.push(dL, dR);
+      this.laneDashes.push(pL, pR);
     }
 
     // Soft red brake reflection glow on floor behind bumper
@@ -599,29 +625,42 @@ export class SwiftScene3D {
           return;
         }
 
-        // E. ALLOY RIMS
+        // E. FLAT STICKER RIMS -> Hide flat sticker face (replaced with real 3D concave alloy rims!)
         if (
           meshName.includes('wheel') &&
           (matName.includes('new_material_2_d2') || matName.includes('mat_sentinel_022'))
         ) {
-          const mat = obj.material.clone();
-          mat.envMapIntensity = 1.6;
-          obj.material = mat;
-          this.rimMaterials.push(mat);
+          obj.visible = false;
+          return;
+        }
+
+        // E2. INTERIOR SEATS & DOOR PANELS -> Switchable Tesla White / Full Black!
+        if (meshName.startsWith('seat_') || meshName.startsWith('int3_') || meshName.startsWith('ccv_')) {
+          obj.material = this.seatMaterial;
+          return;
+        }
+        if (meshName.startsWith('inside_') || meshName.startsWith('roofint_') || meshName.startsWith('steer_')) {
+          // Keep dashboard/carpet sleek charcoal, let side inner bolsters follow seat theme softly
+          if (matName.includes('new_material_7_d2') || matName.includes('new_material_6_d2')) {
+            obj.material = this.seatMaterial;
+          } else {
+            obj.material = this.interiorTrimMaterial;
+          }
           return;
         }
 
         // F. TIRES
         if (meshName.includes('wheel') && matName.includes('new_material_3_d2')) {
           const mat = obj.material.clone();
-          mat.roughness = 0.88;
-          mat.metalness = 0.06;
+          mat.color.set(0x16181e);
+          mat.roughness = 0.86;
+          mat.metalness = 0.08;
           obj.material = mat;
           return;
         }
       });
 
-      // Register the 4 real spinning wheel hubs
+      // Register the 4 real spinning wheel hubs + mount REAL 3D Concave 5-Twin-Spoke Sport Rims!
       const wheelSpinNames = [
         { name: 'wheels_1', spinDir: -1 },
         { name: 'wheels__1_', spinDir: -1 },
@@ -631,11 +670,13 @@ export class SwiftScene3D {
       root.traverse((obj) => {
         const match = wheelSpinNames.find((w) => obj.name === w.name);
         if (match) {
+          this.mount3DSportRim(obj);
           this.wheels.push({ node: obj, spinDir: match.spinDir });
         }
       });
 
-      // 5. Sleek LED Brake Glow Halos & Customizable Rear Plate
+      // 5. Modern LED Headlights + Floor Beams + LED Brake Halos + Customizable Rear Plate
+      this.addModernLEDHeadlights(finalBox, finalSize);
       this.addBrakeLightHalos(finalBox, finalSize);
       this.addRearLicensePlate(finalBox, finalSize);
     } catch (err) {
@@ -802,10 +843,12 @@ export class SwiftScene3D {
     newGeo.addGroup(lightCount, grilleCount, 1);
 
     const headlightMat = mesh.material.clone();
-    headlightMat.emissive = new THREE.Color(0xdceaff);
-    headlightMat.emissiveIntensity = 0.06;
-    headlightMat.roughness = 0.12;
-    headlightMat.metalness = 0.15;
+    // Subtle smoked projector housing so the modern white LED DRLs pop cleanly!
+    headlightMat.color.set(0x7c8698);
+    headlightMat.emissive = new THREE.Color(0xcce6ff);
+    headlightMat.emissiveIntensity = 0.14;
+    headlightMat.roughness = 0.10;
+    headlightMat.metalness = 0.25;
 
     const blackoutGrilleMat = mesh.material.clone();
     blackoutGrilleMat.color.set(0x0b0d13);
@@ -816,6 +859,179 @@ export class SwiftScene3D {
 
     mesh.geometry = newGeo;
     mesh.material = [headlightMat, blackoutGrilleMat];
+  }
+
+  mount3DSportRim(wheelNode) {
+    // Replaces the flat sticker rim with a real 3D concave 5-twin-spoke sport alloy wheel + rotor + red caliper!
+    // In wheelNode local space: +X (+0.115) is ALWAYS the outward face, rim radius = 0.268.
+    const rimGroup = new THREE.Group();
+
+    // Dark recessed inner barrel backing (gives true 3D depth behind the spokes!)
+    const backingMat = new THREE.MeshStandardMaterial({ color: 0x0a0c10, roughness: 0.85, metalness: 0.2 });
+    const backing = new THREE.Mesh(new THREE.CylinderGeometry(0.258, 0.258, 0.16, 28), backingMat);
+    backing.rotation.z = Math.PI / 2;
+    backing.position.x = 0.015;
+    rimGroup.add(backing);
+
+    // Metallic brake rotor disc visible behind spokes
+    const rotorMat = new THREE.MeshStandardMaterial({ color: 0x7b8391, metalness: 0.82, roughness: 0.34 });
+    const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.022, 24), rotorMat);
+    rotor.rotation.z = Math.PI / 2;
+    rotor.position.x = 0.052;
+    rimGroup.add(rotor);
+
+    // Sporty crimson brake caliper tucked inside rotor
+    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xd91f32, metalness: 0.35, roughness: 0.35 });
+    const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.105, 0.068), caliperMat);
+    caliper.position.set(0.068, 0.04, -0.115);
+    rimGroup.add(caliper);
+
+    // Outer 3D Alloy Rim Lip (Torus around outer edge for realistic metallic catch-light!)
+    const outerLip = new THREE.Mesh(new THREE.TorusGeometry(0.256, 0.022, 12, 36), this.rimMaterial);
+    outerLip.rotation.y = Math.PI / 2;
+    outerLip.position.x = 0.114;
+    rimGroup.add(outerLip);
+
+    // Inner recessed lip ring
+    const innerLip = new THREE.Mesh(new THREE.TorusGeometry(0.242, 0.014, 10, 32), this.rimMaterial);
+    innerLip.rotation.y = Math.PI / 2;
+    innerLip.position.x = 0.088;
+    rimGroup.add(innerLip);
+
+    // 5 Concave Twin-Spokes (10 sculpted Y-spokes curving symmetrically into the center hub!)
+    for (let i = 0; i < 5; i++) {
+      const baseAngle = (i / 5) * Math.PI * 2;
+      [-0.14, 0.14].forEach((offset) => {
+        const pivot = new THREE.Group();
+        pivot.rotation.x = baseAngle + offset;
+
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.21, 0.022), this.rimMaterial);
+        spoke.position.set(0.095, 0.146, 0);
+        spoke.rotation.z = -0.16; // outer tip sits flush with outer lip, inner base dives into concave hub!
+        pivot.add(spoke);
+        rimGroup.add(pivot);
+      });
+    }
+
+    // Center hub + lug ring + chrome cap
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.072, 0.045, 20), this.rimMaterial);
+    hub.rotation.z = Math.PI / 2;
+    hub.position.x = 0.084;
+    rimGroup.add(hub);
+
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xe8eef8, metalness: 0.95, roughness: 0.12 });
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 16), capMat);
+    cap.rotation.z = Math.PI / 2;
+    cap.position.x = 0.106;
+    rimGroup.add(cap);
+
+    wheelNode.add(rimGroup);
+  }
+
+  addModernLEDHeadlights(carBox, carSize) {
+    // Sleek modern ice-white LED DRL signature + projector glow + soft floor projection beams!
+    this.headlightGroup = new THREE.Group();
+    this.carGroup.add(this.headlightGroup);
+
+    const ledMat = new THREE.MeshBasicMaterial({
+      color: 0xf4f9ff,
+      toneMapped: false
+    });
+
+    const ledGlowTex = this.createRadialGlowTexture('rgba(235, 246, 255, 0.95)', 'rgba(175, 215, 255, 0.30)');
+    const fogGlowTex = this.createRadialGlowTexture('rgba(240, 248, 255, 0.90)', 'rgba(180, 215, 255, 0.24)');
+
+    const yHead = carBox.min.y + carSize.y * 0.44;
+    const zHead = carBox.max.z - carSize.z * 0.11;
+    const xHead = carSize.x * 0.355;
+
+    const yFog = carBox.min.y + carSize.y * 0.205;
+    const zFog = carBox.max.z - carSize.z * 0.04;
+    const xFog = carSize.x * 0.35;
+
+    [-1, 1].forEach((side) => {
+      // Modern LED DRL swept signature strip along bottom-outer edge of headlight
+      const drlBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.024, 0.03), ledMat);
+      drlBar.position.set(side * xHead, yHead - 0.03, zHead + 0.04);
+      drlBar.rotation.y = side * -0.46;
+      drlBar.rotation.z = side * 0.24;
+      this.headlightGroup.add(drlBar);
+
+      // LED Projector Lens Core
+      const lens = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), ledMat);
+      lens.scale.set(1.0, 0.95, 0.5);
+      lens.position.set(side * (xHead - 0.02), yHead + 0.02, zHead + 0.02);
+      this.headlightGroup.add(lens);
+
+      // Crisp LED Projector Bloom Halo
+      const halo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: ledGlowTex,
+          color: 0xe6f2ff,
+          transparent: true,
+          opacity: 0.82,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          toneMapped: false
+        })
+      );
+      halo.position.set(side * xHead, yHead + 0.01, zHead + 0.10);
+      halo.scale.set(0.68, 0.44, 1);
+      this.headlightGroup.add(halo);
+
+      // Modern LED Fog Lamp dot + halo
+      const fogHalo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: fogGlowTex,
+          color: 0xeef6ff,
+          transparent: true,
+          opacity: 0.68,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          toneMapped: false
+        })
+      );
+      fogHalo.position.set(side * xFog, yFog, zFog + 0.06);
+      fogHalo.scale.set(0.30, 0.24, 1);
+      this.headlightGroup.add(fogHalo);
+    });
+
+    // Soft realistic LED Headlight Beams projected forward onto the dark studio floor!
+    // (Top of canvas = V=1 = -Z near bumper; bottom = V=0 = +Z projecting forward!)
+    const beamCanvas = document.createElement('canvas');
+    beamCanvas.width = 256;
+    beamCanvas.height = 512;
+    const bctx = beamCanvas.getContext('2d');
+    const bgrad = bctx.createRadialGradient(128, 22, 10, 128, 170, 320);
+    bgrad.addColorStop(0.0, 'rgba(225, 240, 255, 0.44)');
+    bgrad.addColorStop(0.32, 'rgba(195, 220, 255, 0.18)');
+    bgrad.addColorStop(0.68, 'rgba(165, 198, 245, 0.04)');
+    bgrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    bctx.fillStyle = bgrad;
+    bctx.fillRect(0, 0, 256, 512);
+
+    const beamTex = new THREE.CanvasTexture(beamCanvas);
+    beamTex.colorSpace = THREE.SRGBColorSpace;
+    const beamMat = new THREE.MeshBasicMaterial({
+      map: beamTex,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false
+    });
+
+    [-0.56, 0.56].forEach((bx) => {
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 4.6), beamMat);
+      beam.rotation.x = -Math.PI / 2;
+      beam.position.set(bx, 0.008, carBox.max.z + 2.15);
+      this.headlightGroup.add(beam);
+    });
+
+    // Subtle front floor pool light so the glossy studio floor reflects the active LEDs
+    this.frontBeamLight = new THREE.PointLight(0xdcecff, 1.8, 6.5, 2);
+    this.frontBeamLight.position.set(0, 0.65, carBox.max.z + 0.85);
+    this.headlightGroup.add(this.frontBeamLight);
   }
 
   addBrakeLightHalos(carBox, carSize) {
@@ -1106,11 +1322,24 @@ export class SwiftScene3D {
     }
 
     const rim = RIM_OPTIONS.find((r) => r.id === rimId) || RIM_OPTIONS[0];
-    for (const rMat of this.rimMaterials) {
-      rMat.color.set(rim.color);
-      rMat.metalness = rim.metalness;
-      rMat.roughness = rim.roughness;
-      rMat.needsUpdate = true;
+    if (this.rimMaterial) {
+      this.rimMaterial.color.set(rim.color);
+      this.rimMaterial.metalness = rim.metalness;
+      this.rimMaterial.roughness = rim.roughness;
+      this.rimMaterial.needsUpdate = true;
+    }
+
+    // Interior Theme: Tesla White vs Full Black
+    const isWhiteInterior = (state.toybox.interiorId || 'white') === 'white';
+    if (this.seatMaterial) {
+      this.seatMaterial.color.set(isWhiteInterior ? '#eceff6' : '#14171e');
+      this.seatMaterial.roughness = isWhiteInterior ? 0.55 : 0.64;
+      this.seatMaterial.needsUpdate = true;
+    }
+
+    // Modern LED Headlights visibility
+    if (this.headlightGroup) {
+      this.headlightGroup.visible = state.toybox.headlightsOn !== false;
     }
 
     this.updatePlateTexture(plate);
@@ -1118,8 +1347,8 @@ export class SwiftScene3D {
 
   resetCamera() {
     if (state.live.driving) {
-      this.targetAzimuth = -0.10;
-      this.targetPolar = 1.34;
+      this.targetAzimuth = -0.76;
+      this.targetPolar = 1.24;
       this.targetDist = 6.25;
     } else {
       this.targetAzimuth = -2.36;
@@ -1303,10 +1532,10 @@ export class SwiftScene3D {
       }
     }
 
-    // 5. Camera Choreography: Low Hero Front 3/4 when STOPPED ↔ Centered Rear Highway Chase when DRIVING
+    // 5. Camera Choreography: Low Hero Front 3/4 when STOPPED ↔ 45° Left-Rear slightly elevated when DRIVING
     if (isDriving) {
-      const chaseAzimuth = -0.10;
-      const chasePolar = 1.34;
+      const chaseAzimuth = -0.76; // ~45° diagonal from rear-left!
+      const chasePolar = 1.24;    // slightly elevated above car roof
       const chaseDist = 6.25 + Math.min(0.45, speedMs * 0.014);
       let diff = ((chaseAzimuth - this.azimuth + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (diff < -Math.PI) diff += Math.PI * 2;
