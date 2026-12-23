@@ -12,16 +12,18 @@ export class SwiftScene3D {
     this.disposed = false;
 
     // Camera orbit angles (radians)
-    // Default Parked view: Driver-side (LEFT) Front 3/4 slightly from above (exact Model 3 photos!)
+    // Default Parked view: Driver-side (LEFT) Front 3/4 slightly elevated & nicely framed for tablets!
     this.targetAzimuth = 2.32;
     this.targetPolar = 1.18;
-    this.targetDist = 5.95;
+    this.targetDist = 7.15;
 
     this.azimuth = this.targetAzimuth;
     this.polar = this.targetPolar;
     this.dist = this.targetDist;
     this.viewShiftRatio = 0.16;
+    this.viewShiftYRatio = 0.05;
     this.lastAppliedShiftX = null;
+    this.lastAppliedShiftY = null;
 
     this.isDragging = false;
     this.lastPointerX = 0;
@@ -44,8 +46,10 @@ export class SwiftScene3D {
     this.rimMaterial = null;
     this.seatMaterial = null;
     this.interiorTrimMaterial = null;
+    this.glassMaterial = null;
     this.headlightGlassMat = null;
     this.rimMaterials = [];
+    this.rimStyleGroups = []; // { ysport, aero, star5, mesh } per wheel
     this.tailLightMaterials = [];
     this.brakeHalos = [];
     this.headlightGroup = null;
@@ -153,6 +157,21 @@ export class SwiftScene3D {
       roughness: 0.65,
       metalness: 0.08
     });
+
+    this.glassMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0x0a0f18,
+      metalness: 0.15,
+      roughness: 0.05,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      transparent: true,
+      opacity: 0.78,
+      envMapIntensity: 2.0
+    });
+
+    // Adapt default zoom distance cleanly for tablet vs large desktop monitors
+    this.targetDist = 7.15 * this.getTabletDistScale();
+    this.dist = this.targetDist;
 
     await this.loadSwiftGLB();
 
@@ -547,27 +566,25 @@ export class SwiftScene3D {
           return;
         }
 
-        // B. WINDOWS / GLASS
+        // B. WINDOWS / GLASS (switchable Polarizado / Cristal / Rojo Tesla!)
         if (meshName.includes('window_glass') || matName.includes('mirror_all_cars')) {
-          obj.material = new THREE.MeshPhysicalMaterial({
-            color: 0x0a0f18,
-            metalness: 0.15,
-            roughness: 0.05,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.04,
-            transparent: true,
-            opacity: 0.78,
-            envMapIntensity: 2.0
-          });
+          obj.material = this.glassMaterial;
           return;
         }
 
-        // C. REAR TAILLIGHTS CLUSTER ("vc_New_Material_5_d3_0")
+        // C. REAR TAILLIGHTS CLUSTER ("vc_New_Material_5_d3_0") -> Deep glossy smoked ruby glass (NOT flat sticker!)
         if (meshName.startsWith('vc_') || matName === 'new_material_5_d3') {
-          const mat = obj.material.clone();
-          mat.emissive = new THREE.Color(0xff1426);
-          mat.emissiveIntensity = 0.28;
-          mat.roughness = 0.12;
+          const mat = new THREE.MeshPhysicalMaterial({
+            map: obj.material?.map || null,
+            color: 0x5c0914,
+            emissive: new THREE.Color(0xff1022),
+            emissiveIntensity: 0.08,
+            roughness: 0.05,
+            metalness: 0.14,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.03,
+            envMapIntensity: 2.2
+          });
           obj.material = mat;
           this.tailLightMaterials.push(mat);
           return;
@@ -778,10 +795,10 @@ export class SwiftScene3D {
       avgY /= 3;
       avgZ /= 3;
 
-      // Blackout ONLY the upper center honeycomb grille (strictly between headlights: |x| < 23% width!)
-      // AND the lower fog-light bezels (y < 27% height) -> headlights stay 100% untouched & crystal clear!
+      // Blackout ONLY the upper center honeycomb grille (strictly between headlights: |x| < 23.5% width)
+      // AND the ENTIRE lower fog-light bezel housing up to 31.5% height (removes those stray white corner triangles!)
       const isUpperCenterGrille = Math.abs(avgX) < carSize.x * 0.235 && avgY < carBox.min.y + carSize.y * 0.52 && avgZ > 0;
-      const isLowerFogBezel = avgY < carBox.min.y + carSize.y * 0.27 && avgZ > 0;
+      const isLowerFogBezel = avgY < carBox.min.y + carSize.y * 0.315 && avgZ > 0;
       const toBlack = isUpperCenterGrille || isLowerFogBezel;
 
       const tPos = toBlack ? grillePos : lightPos;
@@ -819,13 +836,17 @@ export class SwiftScene3D {
     newGeo.addGroup(0, lightCount, 0);
     newGeo.addGroup(lightCount, grilleCount, 1);
 
-    const headlightMat = mesh.material.clone();
-    // Clean modern crystal LED housing (emissive toggles cleanly with ☀ LED!)
-    headlightMat.color.set(0x8894a8);
-    headlightMat.emissive = new THREE.Color(0xdceeff);
-    headlightMat.emissiveIntensity = 0.65;
-    headlightMat.roughness = 0.10;
-    headlightMat.metalness = 0.22;
+    const headlightMat = new THREE.MeshPhysicalMaterial({
+      map: mesh.material?.map || null,
+      color: 0xd0d8e4,
+      emissive: new THREE.Color(0xdceeff),
+      emissiveIntensity: 0.18,
+      roughness: 0.06,
+      metalness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.8
+    });
     this.headlightGlassMat = headlightMat;
 
     const blackoutGrilleMat = mesh.material.clone();
@@ -876,20 +897,77 @@ export class SwiftScene3D {
     innerLip.position.x = 0.088;
     rimGroup.add(innerLip);
 
-    // 5 Concave Twin-Spokes (10 sculpted Y-spokes curving symmetrically into the center hub!)
+    // 4 Swappable 3D Rim Spoke Styles (instantly toggled with zero runtime lag!)
+    const styleGroups = {
+      ysport: new THREE.Group(),
+      aero: new THREE.Group(),
+      star5: new THREE.Group(),
+      mesh: new THREE.Group()
+    };
+
+    // Style 1: Y-Sport (5 Concave Twin-Spokes)
     for (let i = 0; i < 5; i++) {
       const baseAngle = (i / 5) * Math.PI * 2;
       [-0.14, 0.14].forEach((offset) => {
         const pivot = new THREE.Group();
         pivot.rotation.x = baseAngle + offset;
-
         const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.21, 0.022), this.rimMaterial);
         spoke.position.set(0.095, 0.146, 0);
-        spoke.rotation.z = -0.16; // outer tip sits flush with outer lip, inner base dives into concave hub!
+        spoke.rotation.z = -0.16;
         pivot.add(spoke);
-        rimGroup.add(pivot);
+        styleGroups.ysport.add(pivot);
       });
     }
+
+    // Style 2: Aero M3 (Tesla Model 3 Aero Turbine Blades!)
+    const aeroAccentMat = new THREE.MeshPhysicalMaterial({
+      color: 0x10131a,
+      metalness: 0.35,
+      roughness: 0.28,
+      clearcoat: 0.8
+    });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const pivot = new THREE.Group();
+      pivot.rotation.x = a;
+      // Wide sculpted aero fin
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.20, 0.088), this.rimMaterial);
+      blade.position.set(0.098, 0.145, 0.022);
+      blade.rotation.z = -0.10;
+      blade.rotation.x = 0.18;
+      pivot.add(blade);
+      // Dark contrasting aero vane insert
+      const insert = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.18, 0.044), aeroAccentMat);
+      insert.position.set(0.092, 0.14, -0.042);
+      insert.rotation.z = -0.10;
+      pivot.add(insert);
+      styleGroups.aero.add(pivot);
+    }
+
+    // Style 3: 5-Star (Bold Classic JDM 5-Spoke Deep Concave)
+    for (let i = 0; i < 5; i++) {
+      const pivot = new THREE.Group();
+      pivot.rotation.x = (i / 5) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.215, 0.056), this.rimMaterial);
+      spoke.position.set(0.094, 0.146, 0);
+      spoke.rotation.z = -0.20;
+      pivot.add(spoke);
+      styleGroups.star5.add(pivot);
+    }
+
+    // Style 4: Rally Mesh (14-Spoke Multi-Mesh WRC / BBS style!)
+    for (let i = 0; i < 14; i++) {
+      const pivot = new THREE.Group();
+      pivot.rotation.x = (i / 14) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.215, 0.015), this.rimMaterial);
+      spoke.position.set(0.096, 0.146, 0);
+      spoke.rotation.z = -0.14;
+      pivot.add(spoke);
+      styleGroups.mesh.add(pivot);
+    }
+
+    Object.values(styleGroups).forEach((g) => rimGroup.add(g));
+    this.rimStyleGroups.push(styleGroups);
 
     // Center hub + lug ring + chrome cap
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.072, 0.045, 20), this.rimMaterial);
@@ -917,11 +995,14 @@ export class SwiftScene3D {
 
     const yHead = carBox.min.y + carSize.y * 0.43;
     const zHead = carBox.max.z - carSize.z * 0.085;
-    const xHead = carSize.x * 0.305; // Tucked cleanly inside the headlight lens!
+    const xHead = carSize.x * 0.305;
 
+    // Exact center of the round lower fog-lamp lenses (not the outer bumper triangle!)
     const yFog = carBox.min.y + carSize.y * 0.205;
-    const zFog = carBox.max.z - carSize.z * 0.035;
-    const xFog = carSize.x * 0.325;
+    const zFog = carBox.max.z - carSize.z * 0.05;
+    const xFog = carSize.x * 0.278;
+
+    const fogBulbMat = new THREE.MeshBasicMaterial({ color: 0xf4f9ff, toneMapped: false });
 
     [-1, 1].forEach((side) => {
       // Soft LED glow centered directly over each headlight lens
@@ -930,67 +1011,68 @@ export class SwiftScene3D {
           map: ledGlowTex,
           color: 0xeaf4ff,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.62,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
           toneMapped: false
         })
       );
       halo.position.set(side * xHead, yHead, zHead);
-      halo.scale.set(0.46, 0.32, 1);
+      halo.scale.set(0.42, 0.28, 1);
       this.headlightGroup.add(halo);
 
-      // Subtle LED fog lamp glow inside fog bezel
+      // Actual glowing round LED fog lamp lens + soft halo right inside each fog circle!
+      const fogBulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), fogBulbMat);
+      fogBulb.scale.set(1.0, 1.0, 0.45);
+      fogBulb.position.set(side * xFog, yFog, zFog + 0.015);
+      this.headlightGroup.add(fogBulb);
+
       const fogHalo = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: fogGlowTex,
           color: 0xeef6ff,
           transparent: true,
-          opacity: 0.55,
+          opacity: 0.72,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
           toneMapped: false
         })
       );
-      fogHalo.position.set(side * xFog, yFog, zFog);
-      fogHalo.scale.set(0.22, 0.18, 1);
+      fogHalo.position.set(side * xFog, yFog, zFog + 0.05);
+      fogHalo.scale.set(0.28, 0.24, 1);
       this.headlightGroup.add(fogHalo);
     });
 
-    // Tesla-style wide semicircular front headlight fan on the floor (matches real Model 3 night photos!)
-    // Carefully feathered to 0% alpha well inside canvas bounds -> ZERO rectangular edges!
+    // Seamless Tesla-style soft elliptical front headlight light pool (NO straight diagonal cut lines!)
     const poolCanvas = document.createElement('canvas');
     poolCanvas.width = 512;
     poolCanvas.height = 512;
     const pctx = poolCanvas.getContext('2d');
     pctx.clearRect(0, 0, 512, 512);
 
-    // Semicircular fan emanating forward (+Z = bottom of 2D canvas after -90° X rotation!)
     pctx.save();
-    pctx.translate(256, 135);
-    pctx.scale(1.18, 0.85);
-    const fan = pctx.createRadialGradient(0, 0, 14, 0, 28, 195);
-    fan.addColorStop(0.0, 'rgba(245, 250, 255, 0.62)');
-    fan.addColorStop(0.28, 'rgba(225, 238, 255, 0.34)');
-    fan.addColorStop(0.58, 'rgba(195, 215, 245, 0.11)');
-    fan.addColorStop(0.85, 'rgba(170, 195, 230, 0.02)');
+    pctx.translate(256, 230);
+    pctx.scale(1.18, 0.84);
+    const fan = pctx.createRadialGradient(0, -10, 12, 0, 18, 195);
+    fan.addColorStop(0.0, 'rgba(240, 248, 255, 0.48)');
+    fan.addColorStop(0.32, 'rgba(218, 234, 255, 0.24)');
+    fan.addColorStop(0.65, 'rgba(188, 210, 245, 0.07)');
+    fan.addColorStop(0.92, 'rgba(165, 190, 230, 0.01)');
     fan.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     pctx.fillStyle = fan;
     pctx.beginPath();
-    pctx.arc(0, 0, 200, Math.PI * 0.04, Math.PI * 0.96);
-    pctx.lineTo(0, 0);
-    pctx.closePath();
+    pctx.arc(0, 0, 196, 0, Math.PI * 2);
     pctx.fill();
     pctx.restore();
 
     const poolTex = new THREE.CanvasTexture(poolCanvas);
     poolTex.colorSpace = THREE.SRGBColorSpace;
     const poolMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, 5.2),
+      new THREE.PlaneGeometry(5.8, 5.2),
       new THREE.MeshBasicMaterial({
         map: poolTex,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.88,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         toneMapped: false
@@ -1053,10 +1135,10 @@ export class SwiftScene3D {
     this.plateTexture.colorSpace = THREE.SRGBColorSpace;
 
     const plateMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.42, 0.145),
+      new THREE.PlaneGeometry(0.43, 0.168),
       new THREE.MeshBasicMaterial({ map: this.plateTexture, transparent: true })
     );
-    plateMesh.position.set(0, carBox.min.y + carSize.y * 0.24, carBox.min.z - 0.012);
+    plateMesh.position.set(0, carBox.min.y + carSize.y * 0.226, carBox.min.z - 0.012);
     plateMesh.rotation.y = Math.PI;
     this.carGroup.add(plateMesh);
     this.updatePlateTexture(state.toybox.plate);
@@ -1071,7 +1153,72 @@ export class SwiftScene3D {
     ctx.fillStyle = (isRoof && wrapId === 'contrast_roof') ? '#0c0f15' : baseColorHex;
     ctx.fillRect(0, 0, 1024, 1024);
 
-    if (wrapId === 'stripes') {
+    if (wrapId === 'comic') {
+      // Iconic Tesla Comic / Manga Sketch Wrap (hand-inked black lines & halftone speed accents!)
+      ctx.strokeStyle = '#0d0f14';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Bold panel contour & hood/fender comic ink lines
+      const lines = [
+        [150, 40, 150, 980, 10], [874, 40, 874, 980, 10],
+        [240, 620, 210, 950, 9], [784, 620, 814, 950, 9],
+        [170, 620, 854, 620, 8], [180, 220, 844, 220, 8],
+        [310, 680, 290, 910, 6], [714, 680, 734, 910, 6],
+        [120, 340, 210, 360, 7], [904, 340, 814, 360, 7],
+        [110, 490, 200, 490, 6], [914, 490, 824, 490, 6],
+        [280, 80, 744, 80, 8], [320, 145, 704, 145, 5],
+        [420, 740, 604, 740, 5], [450, 820, 574, 820, 4]
+      ];
+      lines.forEach(([x1, y1, x2, y2, w]) => {
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      });
+      // Manga hatch-shading strokes along sides & hood corners
+      ctx.lineWidth = 4;
+      for (let y = 120; y < 920; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(70, y);
+        ctx.lineTo(132, y + 18);
+        ctx.moveTo(954, y);
+        ctx.lineTo(892, y + 18);
+        ctx.stroke();
+      }
+      // Subtle comic halftone dots on rear quarter
+      ctx.fillStyle = 'rgba(13, 15, 20, 0.24)';
+      for (let x = 180; x <= 844; x += 34) {
+        for (let y = 80; y <= 210; y += 34) {
+          ctx.beginPath();
+          ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (wrapId === 'cyber_grid') {
+      // Sleek Synthwave / Cyber Neon grid lines over dark or vibrant paint
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.72)';
+      ctx.lineWidth = 5;
+      for (let x = 64; x < 1024; x += 96) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 1024);
+        ctx.stroke();
+      }
+      for (let y = 64; y < 1024; y += 96) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(1024, y);
+        ctx.stroke();
+      }
+      // Magenta racing center laser accent
+      ctx.strokeStyle = 'rgba(236, 72, 153, 0.92)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(512, 0);
+      ctx.lineTo(512, 1024);
+      ctx.stroke();
+    } else if (wrapId === 'stripes') {
       ctx.fillStyle = '#0c0f15';
       ctx.fillRect(424, 0, 68, 1024);
       ctx.fillRect(532, 0, 68, 1024);
@@ -1302,6 +1449,14 @@ export class SwiftScene3D {
       this.rimMaterial.needsUpdate = true;
     }
 
+    // Active 3D Rim Style (Y-Sport / Aero M3 / 5-Star / Rally Mesh)
+    const activeStyle = state.toybox.rimStyleId || 'ysport';
+    for (const grp of this.rimStyleGroups) {
+      Object.entries(grp).forEach(([key, node]) => {
+        node.visible = key === activeStyle;
+      });
+    }
+
     // Interior Theme: Tesla White vs Full Black
     const isWhiteInterior = (state.toybox.interiorId || 'white') === 'white';
     if (this.seatMaterial) {
@@ -1310,27 +1465,50 @@ export class SwiftScene3D {
       this.seatMaterial.needsUpdate = true;
     }
 
-    // Modern LED Headlights visibility + headlight lens emissive sync
+    // Glass Tint: Polarizado / Cristal / Rojo Tesla!
+    const glassId = state.toybox.glassId || 'tinted';
+    if (this.glassMaterial) {
+      if (glassId === 'red') {
+        this.glassMaterial.color.set('#7a121d');
+        this.glassMaterial.opacity = 0.72;
+      } else if (glassId === 'clear') {
+        this.glassMaterial.color.set('#1f2836');
+        this.glassMaterial.opacity = 0.36;
+      } else {
+        this.glassMaterial.color.set('#0a0f18');
+        this.glassMaterial.opacity = 0.78;
+      }
+      this.glassMaterial.needsUpdate = true;
+    }
+
+    // Modern LED Headlights visibility + headlight lens emissive sync (crisp, never blown out!)
     const ledsOn = state.toybox.headlightsOn !== false;
     if (this.headlightGroup) {
       this.headlightGroup.visible = ledsOn;
     }
     if (this.headlightGlassMat) {
-      this.headlightGlassMat.emissiveIntensity = ledsOn ? 0.65 : 0.04;
+      this.headlightGlassMat.emissiveIntensity = ledsOn ? 0.18 : 0.03;
     }
 
     this.updatePlateTexture(plate);
   }
 
+  getTabletDistScale() {
+    const w = this.container?.clientWidth || window.innerWidth || 1280;
+    // Tablets (10.95" ~900-1300px CSS width) need slightly extra pullback to match a wide Model 3 screen!
+    return w <= 1360 ? 1.14 : 1.0;
+  }
+
   resetCamera() {
+    const dScale = this.getTabletDistScale();
     if (state.live.driving) {
-      this.targetAzimuth = 0.0;   // Centered straight behind (exact Model 3 highway view!)
-      this.targetPolar = 0.94;    // High clean perspective
-      this.targetDist = 9.0;      // Compact Swift rolling straight down lane
+      this.targetAzimuth = 0.0;
+      this.targetPolar = 0.94;
+      this.targetDist = 11.2 * dScale;
     } else {
-      this.targetAzimuth = 2.32;  // Driver-side (LEFT) Front 3/4 slightly elevated
+      this.targetAzimuth = 2.32;
       this.targetPolar = 1.18;
-      this.targetDist = state.ui.panelCollapsed ? 5.65 : 5.95;
+      this.targetDist = (state.ui.panelCollapsed ? 6.8 : 7.15) * dScale;
     }
     this.velAzimuth = 0;
     this.velPolar = 0;
@@ -1366,7 +1544,7 @@ export class SwiftScene3D {
       if (e.touches && e.touches.length === 2 && this.pinchStartDist) {
         const cur = getPinchDist(e.touches);
         const ratio = this.pinchStartDist / Math.max(10, cur);
-        this.targetDist = Math.max(4.4, Math.min(10.5, this.pinchStartCamDist * ratio));
+        this.targetDist = Math.max(4.4, Math.min(13.5, this.pinchStartCamDist * ratio));
         return;
       }
       if (!this.isDragging) return;
@@ -1395,7 +1573,7 @@ export class SwiftScene3D {
     const onWheel = (e) => {
       if (state.live.driving) return;
       e.preventDefault();
-      this.targetDist = Math.max(4.4, Math.min(10.5, this.targetDist + e.deltaY * 0.004));
+      this.targetDist = Math.max(4.4, Math.min(13.5, this.targetDist + e.deltaY * 0.004));
     };
 
     dom.addEventListener('mousedown', onDown);
@@ -1412,12 +1590,14 @@ export class SwiftScene3D {
     if (!this.camera) return;
     if (w > 820) {
       const shiftX = Math.round(w * this.viewShiftRatio);
-      if (shiftX !== this.lastAppliedShiftX) {
+      const shiftY = Math.round(h * this.viewShiftYRatio);
+      if (shiftX !== this.lastAppliedShiftX || shiftY !== this.lastAppliedShiftY) {
         this.lastAppliedShiftX = shiftX;
-        if (shiftX === 0) {
+        this.lastAppliedShiftY = shiftY;
+        if (shiftX === 0 && shiftY === 0) {
           this.camera.clearViewOffset();
         } else {
-          this.camera.setViewOffset(w, h, shiftX, 0, w, h);
+          this.camera.setViewOffset(w, h, shiftX, shiftY, w, h);
         }
       }
     } else {
@@ -1428,6 +1608,7 @@ export class SwiftScene3D {
         this.camera.setViewOffset(w, h, 0, shiftY, w, h);
       }
       this.lastAppliedShiftX = null;
+      this.lastAppliedShiftY = null;
     }
   }
 
@@ -1489,7 +1670,7 @@ export class SwiftScene3D {
     this.brakeGlowCurrent += (targetBrake - this.brakeGlowCurrent) * Math.min(1, dt * 16);
 
     for (const mat of this.tailLightMaterials) {
-      mat.emissiveIntensity = 0.25 + this.brakeGlowCurrent * 2.8;
+      mat.emissiveIntensity = 0.08 + this.brakeGlowCurrent * 2.55;
     }
     for (const h of this.brakeHalos) {
       h.sprite.material.opacity = h.baseOp + (h.maxOp - h.baseOp) * this.brakeGlowCurrent;
@@ -1515,10 +1696,16 @@ export class SwiftScene3D {
       }
     }
 
-    // 5. Smoothly slide the Swift to dead-center when right panel is collapsed, or left when open!
-    const targetShift = state.ui.panelCollapsed ? 0.0 : isDriving ? 0.135 : 0.16;
-    if (Math.abs(targetShift - this.viewShiftRatio) > 0.0005) {
-      this.viewShiftRatio += (targetShift - this.viewShiftRatio) * Math.min(1, dt * 7.5);
+    // 5. Smoothly slide the Swift horizontally (panel open/closed) AND vertically (clear of Trips card!)
+    const targetShiftX = state.ui.panelCollapsed ? 0.0 : isDriving ? 0.135 : 0.16;
+    const tripsVisible = state.trips.showCard !== false;
+    const targetShiftY = tripsVisible ? (isDriving ? 0.085 : 0.055) : 0.0;
+    if (
+      Math.abs(targetShiftX - this.viewShiftRatio) > 0.0005 ||
+      Math.abs(targetShiftY - this.viewShiftYRatio) > 0.0005
+    ) {
+      this.viewShiftRatio += (targetShiftX - this.viewShiftRatio) * Math.min(1, dt * 7.5);
+      this.viewShiftYRatio += (targetShiftY - this.viewShiftYRatio) * Math.min(1, dt * 7.5);
       const w = this.container.clientWidth || 1280;
       const h = this.container.clientHeight || 720;
       this.applyCameraFrameOffset(w, h);
@@ -1526,9 +1713,10 @@ export class SwiftScene3D {
 
     // 6. Camera Choreography: Driver-side Front 3/4 when STOPPED ↔ Straight Centered High Chase when DRIVING
     if (isDriving) {
-      const chaseAzimuth = 0.0;   // Dead-centered straight behind (Model 3 highway visualization!)
-      const chasePolar = 0.94;    // Elevated & clear road view ahead
-      const chaseDist = 9.0 + Math.min(0.6, speedMs * 0.015);
+      const dScale = this.getTabletDistScale();
+      const chaseAzimuth = 0.0;
+      const chasePolar = 0.94;
+      const chaseDist = (11.2 + Math.min(0.6, speedMs * 0.015)) * dScale;
       let diff = ((chaseAzimuth - this.azimuth + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (diff < -Math.PI) diff += Math.PI * 2;
       this.azimuth += diff * Math.min(1, dt * 3.4);

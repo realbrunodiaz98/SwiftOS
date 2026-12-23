@@ -3,8 +3,10 @@ import {
   state,
   PAINT_PRESETS,
   WRAP_OPTIONS,
+  RIM_STYLE_OPTIONS,
   RIM_OPTIONS,
   INTERIOR_OPTIONS,
+  GLASS_OPTIONS,
   savePersisted,
   notify,
   computeK12BHealth,
@@ -107,8 +109,10 @@ export class UIController {
       customColorHex: document.getElementById('custom-color-hex'),
       finishBtns: document.querySelectorAll('[data-finish-type]'),
       wrapOptions: document.getElementById('wrap-options'),
+      rimStyleOptions: document.getElementById('rim-style-options'),
       rimOptions: document.getElementById('rim-options'),
       interiorOptions: document.getElementById('interior-options'),
+      glassOptions: document.getElementById('glass-options'),
       plateInput: document.getElementById('plate-input'),
 
       healthOverallBadge: document.getElementById('health-overall-badge'),
@@ -161,7 +165,12 @@ export class UIController {
       <button class="option-chip" data-wrap="${w.id}">${w.name}</button>
     `).join('');
 
-    // Rim Options
+    // Rim Styles (3D geometry)
+    this.el.rimStyleOptions.innerHTML = RIM_STYLE_OPTIONS.map((rs) => `
+      <button class="option-chip" data-rim-style="${rs.id}">${rs.name}</button>
+    `).join('');
+
+    // Rim Color Options
     this.el.rimOptions.innerHTML = RIM_OPTIONS.map((r) => `
       <button class="option-chip" data-rim="${r.id}">${r.name}</button>
     `).join('');
@@ -169,6 +178,11 @@ export class UIController {
     // Interior Options (Full Negro / Blanco Tesla)
     this.el.interiorOptions.innerHTML = INTERIOR_OPTIONS.map((opt) => `
       <button class="option-chip" data-interior="${opt.id}">${opt.name}</button>
+    `).join('');
+
+    // Glass Tint Options (Polarizado / Cristal / Rojo Tesla)
+    this.el.glassOptions.innerHTML = GLASS_OPTIONS.map((g) => `
+      <button class="option-chip" data-glass="${g.id}">${g.name}</button>
     `).join('');
   }
 
@@ -346,7 +360,17 @@ export class UIController {
       this.renderToyboxState();
     });
 
-    // Toybox: Rims
+    // Toybox: Rim 3D Style
+    this.el.rimStyleOptions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rim-style]');
+      if (!btn) return;
+      state.toybox.rimStyleId = btn.dataset.rimStyle;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Rims Color
     this.el.rimOptions.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-rim]');
       if (!btn) return;
@@ -361,6 +385,16 @@ export class UIController {
       const btn = e.target.closest('[data-interior]');
       if (!btn) return;
       state.toybox.interiorId = btn.dataset.interior;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Glass Tint
+    this.el.glassOptions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-glass]');
+      if (!btn) return;
+      state.toybox.glassId = btn.dataset.glass;
       savePersisted();
       this.scene3d.updateAppearance();
       this.renderToyboxState();
@@ -574,11 +608,17 @@ export class UIController {
     this.el.wrapOptions.querySelectorAll('[data-wrap]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.wrap === state.toybox.wrap);
     });
+    this.el.rimStyleOptions.querySelectorAll('[data-rim-style]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.rimStyle === (state.toybox.rimStyleId || 'ysport'));
+    });
     this.el.rimOptions.querySelectorAll('[data-rim]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.rim === state.toybox.rimId);
     });
     this.el.interiorOptions.querySelectorAll('[data-interior]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.interior === (state.toybox.interiorId || 'black'));
+      btn.classList.toggle('active', btn.dataset.interior === (state.toybox.interiorId || 'white'));
+    });
+    this.el.glassOptions.querySelectorAll('[data-glass]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.glass === (state.toybox.glassId || 'tinted'));
     });
     this.el.btnToggleLights.classList.toggle('active', state.toybox.headlightsOn !== false);
     if (document.activeElement !== this.el.plateInput) {

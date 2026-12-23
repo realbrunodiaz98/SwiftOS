@@ -20,15 +20,30 @@ export const PAINT_PRESETS = [
 export const WRAP_OPTIONS = [
   { id: 'none', name: 'Limpio' },
   { id: 'contrast_roof', name: 'Techo Negro' },
+  { id: 'comic', name: 'Cómic / Sketch' },
   { id: 'stripes', name: 'Franjas Racing' },
   { id: 'jdm_sport', name: 'Suzuki Sport' },
   { id: 'camo', name: 'Camo Urbano' },
+  { id: 'cyber_grid', name: 'Cyber Neón' },
   { id: 'stickers', name: 'Stickers Locos' }
 ];
 
 export const INTERIOR_OPTIONS = [
   { id: 'black', name: 'Full Negro' },
   { id: 'white', name: 'Blanco Tesla' }
+];
+
+export const GLASS_OPTIONS = [
+  { id: 'tinted', name: 'Polarizado' },
+  { id: 'clear', name: 'Cristal' },
+  { id: 'red', name: 'Rojo Tesla' }
+];
+
+export const RIM_STYLE_OPTIONS = [
+  { id: 'ysport', name: 'Y-Sport' },
+  { id: 'aero', name: 'Aero M3' },
+  { id: 'star5', name: '5-Star' },
+  { id: 'mesh', name: 'Rally Mesh' }
 ];
 
 export const RIM_OPTIONS = [
@@ -105,8 +120,10 @@ function createDefaultPersisted() {
       color: '#c4cddb',
       finish: 'chrome', // gloss | matte | chrome | chameleon
       wrap: 'contrast_roof',
+      rimStyleId: 'ysport', // ysport | aero | star5 | mesh
       rimId: 'black',
       interiorId: 'white', // black | white
+      glassId: 'tinted', // tinted | clear | red
       headlightsOn: true,
       plate: 'P-SWIFT'
     },
