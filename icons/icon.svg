@@ -1,24 +1,138 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#141923"/>
-      <stop offset="100%" stop-color="#07090d"/>
+    <!-- Deep Tesla-style dark studio backdrop (fills 100% for Android 15 adaptive icons) -->
+    <radialGradient id="bg" cx="50%" cy="44%" r="65%">
+      <stop offset="0%" stop-color="#222836"/>
+      <stop offset="52%" stop-color="#12151d"/>
+      <stop offset="100%" stop-color="#080a0f"/>
+    </radialGradient>
+
+    <!-- Subtle warm-cool studio halo behind the Swift -->
+    <radialGradient id="halo" cx="52%" cy="50%" r="40%">
+      <stop offset="0%" stop-color="#7aa2f7" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#94a3b8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#080a0f" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Sleek silver-platinum metallic Swift body gradient -->
+    <linearGradient id="bodyGrad" x1="18%" y1="22%" x2="86%" y2="82%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="35%" stop-color="#cbd5e1"/>
+      <stop offset="72%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
     </linearGradient>
-    <linearGradient id="car" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#e5e9f2"/>
-      <stop offset="55%" stop-color="#9aa4b8"/>
-      <stop offset="100%" stop-color="#e5e9f2"/>
+
+    <!-- Gloss black glass visor gradient -->
+    <linearGradient id="glassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="50%" stop-color="#090c12"/>
+      <stop offset="100%" stop-color="#171d29"/>
     </linearGradient>
+
+    <!-- Floor reflection gradient -->
+    <linearGradient id="floorLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="25%" stop-color="#94a3b8" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#e2e8f0" stop-opacity="0.55"/>
+      <stop offset="75%" stop-color="#94a3b8" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Subtle LED glows -->
+    <radialGradient id="redGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff2e43" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#ff2e43" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ledGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="6"/>
-  <!-- Minimalist Suzuki Swift silhouette -->
-  <path d="M98 308 L112 248 Q128 190 198 176 L310 174 Q366 176 398 228 L416 266 Q424 282 418 308 Z" fill="url(#car)"/>
-  <path d="M148 242 Q164 198 208 190 L296 188 Q340 192 362 238 Z" fill="#0b0e14"/>
-  <!-- Wheels -->
-  <circle cx="166" cy="316" r="38" fill="#0b0e14" stroke="#d5dce8" stroke-width="10"/>
-  <circle cx="348" cy="316" r="38" fill="#0b0e14" stroke="#d5dce8" stroke-width="10"/>
-  <!-- Brake light accent -->
-  <path d="M104 252 L124 256 L118 282 L100 278 Z" fill="#ff3b4e"/>
-  <text x="256" y="424" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="600" font-size="44" letter-spacing="10" fill="#eef2f8">SWIFTOS</text>
+
+  <!-- Full-bleed background for any Android adaptive mask (circle/squircle/rounded square) -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="252" r="205" fill="url(#halo)"/>
+
+  <!-- Subtle floor reflection horizon & under-car shadow -->
+  <ellipse cx="256" cy="340" rx="158" ry="12" fill="#000000" opacity="0.72"/>
+  <rect x="86" y="341" width="340" height="2.5" rx="1.25" fill="url(#floorLine)"/>
+
+  <!-- Soft taillight & headlight ambient blooms -->
+  <circle cx="118" cy="252" r="34" fill="url(#redGlow)"/>
+  <circle cx="394" cy="264" r="32" fill="url(#ledGlow)"/>
+
+  <!-- SUZUKI SWIFT ZC72S (2015) Sculpted Minimalist Profile (facing right, inside safe zone!) -->
+  <path d="
+    M 108 298
+    C 103 284, 104 264, 112 246
+    L 128 206
+    C 134 192, 146 184, 164 182
+    L 262 180
+    C 282 180, 294 187, 310 202
+    L 344 232
+    L 388 242
+    C 405 247, 414 260, 416 278
+    C 417 290, 412 302, 400 306
+    L 384 307
+    C 382 280, 362 262, 336 262
+    C 310 262, 290 280, 288 307
+    L 214 307
+    C 212 280, 192 262, 166 262
+    C 140 262, 120 280, 118 306
+    L 112 304
+    C 109 303, 108 301, 108 298 Z
+  " fill="url(#bodyGrad)"/>
+
+  <!-- Gloss-Black Roof Accent (Techo Negro signature) -->
+  <path d="
+    M 140 190
+    C 148 184, 158 182, 170 182
+    L 262 180
+    C 278 180, 288 184, 298 192
+    L 288 196
+    L 150 196 Z
+  " fill="#0b0e14"/>
+
+  <!-- Signature Suzuki Swift Wrap-Around Black Greenhouse / Windows -->
+  <path d="
+    M 162 200
+    L 268 197
+    C 282 197, 294 203, 306 214
+    L 330 236
+    L 164 246
+    C 155 246, 150 241, 152 232
+    L 156 208
+    C 157 203, 159 200, 162 200 Z
+  " fill="url(#glassGrad)"/>
+
+  <!-- Sleek B-Pillar & subtle glass reflection streak -->
+  <path d="M 228 198 L 238 198 L 234 243 L 224 244 Z" fill="#06080c"/>
+  <path d="M 168 205 L 274 202 L 284 207 L 166 211 Z" fill="#ffffff" opacity="0.14"/>
+
+  <!-- Subtle sculpted Swift ascending shoulder crease line -->
+  <path d="M 134 258 Q 254 252, 376 247" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Swept High-Mounted Ruby LED Taillight (Rear Left) -->
+  <path d="M 111 247 C 117 236, 127 231, 136 234 C 134 248, 126 260, 114 265 C 109 260, 108 253, 111 247 Z" fill="#ff2e43"/>
+  <path d="M 115 247 C 119 240, 125 237, 130 239" fill="none" stroke="#ff99a4" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Swept Modern Ice-White LED Headlight (Front Right) -->
+  <path d="M 366 245 C 382 245, 398 250, 407 262 C 397 266, 381 264, 368 255 Z" fill="#f0f9ff"/>
+  <path d="M 374 251 Q 391 254, 402 261" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Rear Wheel (Sporty Dark Alloy + Metallic Rim Ring + Center Hub) -->
+  <g transform="translate(166, 304)">
+    <circle r="33" fill="#090b10"/>
+    <circle r="24" fill="#161b26" stroke="#cbd5e1" stroke-width="3.2"/>
+    <circle r="17" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="6 4"/>
+    <circle r="6" fill="#e2e8f0"/>
+  </g>
+
+  <!-- Front Wheel (Sporty Dark Alloy + Metallic Rim Ring + Center Hub) -->
+  <g transform="translate(336, 304)">
+    <circle r="33" fill="#090b10"/>
+    <circle r="24" fill="#161b26" stroke="#cbd5e1" stroke-width="3.2"/>
+    <circle r="17" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="6 4"/>
+    <circle r="6" fill="#e2e8f0"/>
+  </g>
 </svg>
