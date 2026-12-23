@@ -1,4 +1,4 @@
-const CACHE_NAME = 'swiftos-v2.7.0';
+const CACHE_NAME = 'swiftos-v2.7.1';
 
 const LOCAL_ASSETS = [
   './',
@@ -25,7 +25,6 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await cache.addAll(LOCAL_ASSETS);
-      // Cache Three.js separately so offline installs never fail completely
       for (const url of EXTERNAL_ASSETS) {
         try {
           const response = await fetch(url, { mode: 'cors' });
@@ -55,18 +54,39 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request)
-        .then((response) => {
+  const url = new URL(event.request.url);
+  const isHeavyImmutable =
+    url.pathname.endsWith('.glb') ||
+    url.hostname.includes('cdn.jsdelivr.net') ||
+    url.pathname.endsWith('.svg');
+
+  if (isHeavyImmutable) {
+    // Heavy 3D model & Three.js library: Cache-First (instant load, 100% offline!)
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
           if (response && response.ok && (response.type === 'basic' || response.type === 'cors')) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
           return response;
-        })
-        .catch(() => caches.match('./index.html'));
-    })
+        });
+      })
+    );
+    return;
+  }
+
+  // App code (HTML, CSS, JS): Network-First when online (instant updates with F5!), Cache fallback offline!
+  event.respondWith(
+    fetch(event.request, { cache: 'no-cache' })
+      .then((response) => {
+        if (response && response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
   );
 });
