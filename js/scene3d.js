@@ -51,6 +51,8 @@ export class SwiftScene3D {
     this.rimMaterials = [];
     this.rimStyleGroups = []; // { ysport, aero, star5, mesh, classic } per wheel
     this.tireSidewallGroups = []; // { whiteline, whitewall } per wheel
+    this.comicEdgeLines = null;
+    this.flakeNormalMap = null;
     this.tailLightMaterials = [];
     this.brakeHalos = [];
     this.headlightGroup = null;
@@ -726,6 +728,50 @@ export class SwiftScene3D {
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     mesh.geometry = geo;
     mesh.material = this.bodyMaterial;
+
+    // Pre-build 3D Comic Ink Edges directly from the Swift's REAL 3D body creases (for "Cómic GTI" mode!)
+    const edgesGeo = new THREE.EdgesGeometry(geo, 19);
+    const edgesMat = new THREE.LineBasicMaterial({
+      color: 0x090a0d,
+      transparent: true,
+      opacity: 0.92
+    });
+    this.comicEdgeLines = new THREE.LineSegments(edgesGeo, edgesMat);
+    this.comicEdgeLines.visible = false;
+    mesh.add(this.comicEdgeLines);
+
+    // Pre-build subtle metallic pearl flake normal map for Ramone's Candy Pearl paint!
+    this.flakeNormalMap = this.createPearlFlakeNormalMap();
+  }
+
+  createPearlFlakeNormalMap() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(256, 256);
+    const d = img.data;
+    // Neutral normal (128, 128, 255) with micro metallic crystal facets sparkling at subtle angles!
+    for (let i = 0; i < d.length; i += 4) {
+      const spark = Math.random();
+      if (spark > 0.72) {
+        d[i] = 100 + Math.floor(Math.random() * 56);
+        d[i + 1] = 100 + Math.floor(Math.random() * 56);
+        d[i + 2] = 242;
+      } else {
+        d[i] = 128;
+        d[i + 1] = 128;
+        d[i + 2] = 255;
+      }
+      d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(18, 18);
+    tex.needsUpdate = true;
+    return tex;
   }
 
   applyBlackoutGrilleSplit(mesh, carBox, carSize) {
@@ -930,10 +976,10 @@ export class SwiftScene3D {
       styleGroups.mesh.add(pivot);
     }
 
-    // Style 5: Classic Baby Moon (Deep Steelie Dish + Mirror Chrome Center Hubcap — exact Cruisin' McQueen!)
-    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.244, 0.244, 0.028, 36), this.rimMaterial);
+    // Style 5: Classic Baby Moon (Deep Painted Steelie Dish IN FRONT of backing + Chrome Trim + Mirror Hubcap!)
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.246, 0.246, 0.024, 36), this.rimMaterial);
     dish.rotation.z = Math.PI / 2;
-    dish.position.x = 0.072;
+    dish.position.x = 0.102; // Sits cleanly in front of dark inner backing so Red/Color steelie dish is 100% visible!
     styleGroups.classic.add(dish);
 
     const chromeTrimMat = new THREE.MeshPhysicalMaterial({
@@ -941,38 +987,46 @@ export class SwiftScene3D {
       metalness: 1.0,
       roughness: 0.04,
       clearcoat: 1.0,
-      envMapIntensity: 1.8
+      envMapIntensity: 1.9
     });
-    const beautyRing = new THREE.Mesh(new THREE.TorusGeometry(0.236, 0.016, 12, 36), chromeTrimMat);
+    const beautyRing = new THREE.Mesh(new THREE.TorusGeometry(0.240, 0.017, 12, 36), chromeTrimMat);
     beautyRing.rotation.y = Math.PI / 2;
-    beautyRing.position.x = 0.104;
+    beautyRing.position.x = 0.116;
     styleGroups.classic.add(beautyRing);
 
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.142, 0.008, 10, 32), chromeTrimMat);
+    innerRing.rotation.y = Math.PI / 2;
+    innerRing.position.x = 0.115;
+    styleGroups.classic.add(innerRing);
+
     const babyMoon = new THREE.Mesh(new THREE.SphereGeometry(0.118, 24, 16), chromeTrimMat);
-    babyMoon.scale.set(0.45, 1.0, 1.0);
-    babyMoon.position.x = 0.088;
+    babyMoon.scale.set(0.42, 1.0, 1.0);
+    babyMoon.position.x = 0.112;
     styleGroups.classic.add(babyMoon);
 
     Object.values(styleGroups).forEach((g) => rimGroup.add(g));
     this.rimStyleGroups.push(styleGroups);
 
-    // 3D Tire Sidewall Options (Elegante Línea Blanca & Clásica Cara Blanca — Luigi / Cruisin' style!)
+    // 3D Sculpted Tire Sidewall Options (Textured full whitewall & sleek white line!)
+    const whitewallTex = this.createWhitewallTireTexture();
     const whitewallMat = new THREE.MeshStandardMaterial({
-      color: 0xf1f3f7,
-      roughness: 0.52,
-      metalness: 0.04,
+      map: whitewallTex,
+      roughness: 0.56,
+      metalness: 0.03,
       side: THREE.DoubleSide
     });
 
-    const whiteLineMesh = new THREE.Mesh(new THREE.RingGeometry(0.292, 0.310, 48), whitewallMat);
+    const whiteLineMesh = new THREE.Mesh(new THREE.RingGeometry(0.290, 0.310, 48), whitewallMat);
     whiteLineMesh.rotation.y = Math.PI / 2;
     whiteLineMesh.position.x = 0.1325;
     whiteLineMesh.visible = false;
     rimGroup.add(whiteLineMesh);
 
-    const whiteWallMesh = new THREE.Mesh(new THREE.RingGeometry(0.265, 0.326, 48), whitewallMat);
+    // Full classic Luigi / Cruisin' Whitewall: sculpted bulging rubber ring with subtle sidewall shading!
+    const whiteWallMesh = new THREE.Mesh(new THREE.TorusGeometry(0.296, 0.038, 16, 48), whitewallMat);
     whiteWallMesh.rotation.y = Math.PI / 2;
-    whiteWallMesh.position.x = 0.1325;
+    whiteWallMesh.scale.set(1.0, 1.0, 0.28);
+    whiteWallMesh.position.x = 0.128;
     whiteWallMesh.visible = false;
     rimGroup.add(whiteWallMesh);
 
@@ -991,6 +1045,34 @@ export class SwiftScene3D {
     rimGroup.add(cap);
 
     wheelNode.add(rimGroup);
+  }
+
+  createWhitewallTireTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#cfd5de');
+    grad.addColorStop(0.25, '#f2f4f8');
+    grad.addColorStop(0.55, '#ffffff');
+    grad.addColorStop(0.82, '#e6eaf0');
+    grad.addColorStop(1.0, '#c6cdd8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = 'rgba(130, 140, 155, 0.16)';
+    ctx.lineWidth = 2;
+    for (let y = 24; y < 240; y += 22) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
   }
 
   addModernLEDHeadlights(carBox, carSize) {
@@ -1182,69 +1264,143 @@ export class SwiftScene3D {
   }
 
   createCruisinTexture(baseColorHex) {
-    // Radiator Springs "Cruisin' McQueen" (Ramone Paint Job):
-    // Deep metallic base + sleek ivory/pearl 50s teardrop side cove + gold pinstripe + fine golden lightning spear!
-    // Uses the exact (U = nz rear->front, V = ny bottom->top) UV space -> 100% razor-sharp on BOTH doors,
-    // NEVER touches hood, roof, or bumpers!
+    // Radiator Springs "Cruisin' McQueen" (Ramone Pearl Candy Red):
+    // 1. Deep metallic pearl candy red with fine golden-ruby metallic pearl flecks ("perlitas"!)
+    // 2. Pearl white cove starts FLUSH along the vertical front door seam (x = 1368 -> nz = 0.668)
+    //    so it emerges cleanly from the fender/door line without bleeding onto the front fender!
+    // 3. Delicate, thin, refined golden lightning pinstripe centered cleanly inside (matching Pixar movie still!)
     const canvas = document.createElement('canvas');
     canvas.width = 2048;
     canvas.height = 1024;
     const ctx = canvas.getContext('2d');
 
-    // Fill entire car with pure base paint (Candy Red by default, or any color you pick!)
     ctx.fillStyle = baseColorHex;
     ctx.fillRect(0, 0, 2048, 1024);
 
-    // Side Door Teardrop Cove: sits strictly between wheels (nz: 0.29..0.71 -> x: 594..1454)
-    // and strictly below hood/windows (ny: 0.21..0.46 -> y: 553..809)!
+    // Fine metallic pearl sparkle flecks ("perlitas") subtly distributed across the candy paint!
+    for (let i = 0; i < 6500; i++) {
+      const px = Math.random() * 2048;
+      const py = Math.random() * 1024;
+      const a = 0.06 + Math.random() * 0.16;
+      const r = 0.7 + Math.random() * 1.1;
+      ctx.fillStyle = Math.random() > 0.35 ? `rgba(255, 226, 188, ${a})` : `rgba(255, 120, 140, ${a})`;
+      ctx.fillRect(px, py, r, r);
+    }
+
+    // Side Door Teardrop Cove:
+    // Starts cleanly flush at the front door vertical seam (x = 1368), tapering smoothly to rear door (x = 690)!
     ctx.save();
     const covePath = new Path2D();
-    covePath.moveTo(1445, 566); // Upper front curve behind front wheel arch
-    covePath.bezierCurveTo(1160, 560, 820, 610, 625, 682); // Graceful upper arc tapering back
-    covePath.bezierCurveTo(598, 692, 598, 720, 626, 732);  // Smooth rounded teardrop tail tip
-    covePath.bezierCurveTo(840, 804, 1175, 816, 1445, 782); // Sweeping lower arc forward
-    covePath.bezierCurveTo(1485, 725, 1485, 625, 1445, 566); // Rounded front edge curving around wheel arch
+    const seamX = 1368; // Exact vertical seam separating front fender from front door!
+    covePath.moveTo(seamX, 578);
+    covePath.bezierCurveTo(1165, 576, 875, 614, 708, 676);
+    covePath.bezierCurveTo(682, 686, 682, 712, 708, 722);
+    covePath.bezierCurveTo(885, 782, 1165, 796, seamX, 774);
+    covePath.lineTo(seamX, 578);
     covePath.closePath();
 
-    // Pearl Ivory / Cream gradient fill (exact Cruisin' McQueen vibe!)
-    const pearlGrad = ctx.createLinearGradient(600, 560, 1460, 800);
-    pearlGrad.addColorStop(0.0, '#fbf8f0');
-    pearlGrad.addColorStop(0.55, '#f5efe1');
-    pearlGrad.addColorStop(1.0, '#eae0cc');
+    const pearlGrad = ctx.createLinearGradient(690, 576, seamX, 790);
+    pearlGrad.addColorStop(0.0, '#fbf9f4');
+    pearlGrad.addColorStop(0.55, '#f2ede2');
+    pearlGrad.addColorStop(1.0, '#e5ddce');
     ctx.fillStyle = pearlGrad;
     ctx.fill(covePath);
 
-    // Classic 50s Metallic Gold double pinstripe outline around the pearl cove
-    ctx.strokeStyle = '#c8921a';
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#c89624';
+    ctx.lineWidth = 6.5;
     ctx.stroke(covePath);
 
-    ctx.strokeStyle = '#f5d26b';
-    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#f6db82';
+    ctx.lineWidth = 2.2;
     ctx.stroke(covePath);
 
-    // Sleek, understated golden lightning spear inside the cove (exact Ramone detail!)
-    const boltGrad = ctx.createLinearGradient(760, 680, 1340, 680);
-    boltGrad.addColorStop(0.0, '#c68a14');
-    boltGrad.addColorStop(0.45, '#f5c73d');
-    boltGrad.addColorStop(1.0, '#ffe37a');
+    // Refined, sleek, slender golden lightning spear matching the Radiator Springs night scene!
+    const boltGrad = ctx.createLinearGradient(910, 680, 1295, 680);
+    boltGrad.addColorStop(0.0, '#b57e12');
+    boltGrad.addColorStop(0.45, '#e8b62c');
+    boltGrad.addColorStop(1.0, '#ffe169');
 
     ctx.fillStyle = boltGrad;
-    ctx.strokeStyle = '#7d5208';
-    ctx.lineWidth = 4;
-    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(1355, 668); // sleek forward spear tip
-    ctx.lineTo(1065, 650); // upper mid bend
-    ctx.lineTo(1088, 678); // crisp lightning zig
-    ctx.lineTo(750, 704);  // slender rear tail
-    ctx.lineTo(1038, 722); // lower mid bend
-    ctx.lineTo(1015, 694); // crisp lightning zag
+    ctx.moveTo(1292, 676);
+    ctx.lineTo(1088, 660);
+    ctx.lineTo(1102, 678);
+    ctx.lineTo(905, 684);
+    ctx.lineTo(1078, 700);
+    ctx.lineTo(1066, 682);
     ctx.closePath();
     ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 245, 195, 0.75)';
+    ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.restore();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  createComicGTITexture(baseColorHex) {
+    // Real-life VW GTI Cel-Shaded / Comic Illustrated Wrap aesthetic:
+    // Hand-airbrushed comic shading bands + crisp bold black ink strokes along lower rocker, beltline & door seams!
+    const canvas = document.createElement('canvas');
+    canvas.width = 2048;
+    canvas.height = 1024;
+    const ctx = canvas.getContext('2d');
+
+    const base = new THREE.Color(baseColorHex);
+    const hsl = { h: 0, s: 0, l: 0 };
+    base.getHSL(hsl);
+    const brightHex = '#' + new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.08), Math.min(0.68, hsl.l + 0.14)).getHexString();
+    const darkHex = '#' + new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.05), Math.max(0.12, hsl.l - 0.16)).getHexString();
+
+    const grad = ctx.createLinearGradient(0, 0, 0, 1024);
+    grad.addColorStop(0.0, brightHex);
+    grad.addColorStop(0.28, baseColorHex);
+    grad.addColorStop(0.56, brightHex);
+    grad.addColorStop(0.76, baseColorHex);
+    grad.addColorStop(0.92, darkHex);
+    grad.addColorStop(1.0, '#120f12');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 2048, 1024);
+
+    ctx.strokeStyle = '#0c0d10';
+    ctx.lineCap = 'round';
+
+    const drawInkStroke = (x1, y1, x2, y2, w) => {
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo((x1 + x2) * 0.5, (y1 + y2) * 0.5 - 3, x2, y2);
+      ctx.stroke();
+    };
+
+    drawInkStroke(180, 448, 1880, 466, 9);
+    drawInkStroke(240, 462, 1620, 476, 4);
+    drawInkStroke(580, 818, 1410, 822, 12);
+    drawInkStroke(640, 798, 1340, 804, 5);
+    drawInkStroke(1368, 468, 1368, 820, 8);
+    drawInkStroke(930, 462, 930, 818, 7);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    drawInkStroke(660, 488, 1280, 496, 6);
+    drawInkStroke(1490, 435, 1790, 472, 5);
+    drawInkStroke(320, 210, 1220, 210, 5);
+
+    ctx.strokeStyle = 'rgba(12, 13, 16, 0.72)';
+    ctx.lineWidth = 5;
+    for (let x = 620; x < 1350; x += 62) {
+      ctx.beginPath();
+      ctx.moveTo(x, 822);
+      ctx.lineTo(x + 26, 780);
+      ctx.stroke();
+    }
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -1305,18 +1461,30 @@ export class SwiftScene3D {
     if (this.roofWrapTexture) this.roofWrapTexture.dispose();
 
     if (wrap === 'contrast_roof') {
-      // Pixel-exact clean black roof mask (zero diagonal mesh triangles on C-pillar or spoiler!)
       this.bodyWrapTexture = this.createTwoToneRoofTexture(finish === 'chameleon' ? '#ffffff' : color);
       this.bodyMaterial.map = this.bodyWrapTexture;
       this.bodyMaterial.color.set('#ffffff');
     } else if (wrap === 'cruisin') {
-      // Radiator Springs Cruisin' McQueen (sleek pearl teardrop side cove + gold lightning spear!)
       this.bodyWrapTexture = this.createCruisinTexture(finish === 'chameleon' ? '#ffffff' : color);
+      this.bodyMaterial.map = this.bodyWrapTexture;
+      this.bodyMaterial.color.set('#ffffff');
+    } else if (wrap === 'comic_gti') {
+      this.bodyWrapTexture = this.createComicGTITexture(finish === 'chameleon' ? '#ffffff' : color);
       this.bodyMaterial.map = this.bodyWrapTexture;
       this.bodyMaterial.color.set('#ffffff');
     } else {
       this.bodyMaterial.map = null;
       this.bodyMaterial.color.set(color);
+    }
+
+    if (this.comicEdgeLines) {
+      this.comicEdgeLines.visible = wrap === 'comic_gti';
+    }
+
+    const isPearlCruisin = wrap === 'cruisin';
+    if (this.flakeNormalMap) {
+      this.bodyMaterial.normalMap = isPearlCruisin ? this.flakeNormalMap : null;
+      this.bodyMaterial.normalScale.set(isPearlCruisin ? 0.22 : 0, isPearlCruisin ? 0.22 : 0);
     }
 
     const applyFinish = (mat, isBlackRoof = false) => {
@@ -1352,6 +1520,15 @@ export class SwiftScene3D {
         mat.clearcoat = 0.0;
         mat.iridescence = 0.0;
         mat.envMapIntensity = 0.45;
+      } else if (wrap === 'cruisin') {
+        // Ramone's Candy Pearl Metal Flake finish (deep sparkling pearl + glossy clearcoat!)
+        mat.metalness = 0.52;
+        mat.roughness = 0.14;
+        mat.clearcoat = 1.0;
+        mat.clearcoatRoughness = 0.03;
+        mat.iridescence = 0.25;
+        mat.iridescenceIOR = 1.45;
+        mat.envMapIntensity = 1.45;
       } else {
         // Real 2-stage automotive clearcoat paint (pigmented base + glossy clearcoat -> vivid Tesla Red/Blue!)
         mat.metalness = 0.20;

@@ -357,20 +357,26 @@ export class UIController {
       });
     });
 
-    // Toybox: Style (Limpio / Techo Negro / Cruisin' 95!)
+    // Toybox: Style (Limpio / Techo Negro / Cruisin' 95 / Cómic GTI!)
     this.el.wrapOptions.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-wrap]');
       if (!btn) return;
       const chosen = btn.dataset.wrap;
       state.toybox.wrap = chosen;
       if (chosen === 'cruisin') {
-        // Complete Radiator Springs Cruisin' look: Candy Red + Whitewall Tires + Classic Red/Chrome Rims!
+        // Complete Radiator Springs Cruisin' look: Candy Pearl Red + Whitewall Tires + Classic Red/Chrome Rims!
         state.toybox.presetId = 'suzuki_red';
-        state.toybox.color = '#c61120';
+        state.toybox.color = '#b80c1c';
         state.toybox.finish = 'gloss';
         state.toybox.tireId = 'whitewall';
         state.toybox.rimStyleId = 'classic';
         state.toybox.rimId = 'red';
+      } else if (chosen === 'comic_gti') {
+        state.toybox.finish = 'matte';
+        if (state.toybox.presetId === 'liquid_chrome' || state.toybox.presetId === 'chameleon') {
+          state.toybox.presetId = 'suzuki_red';
+          state.toybox.color = '#d41324';
+        }
       }
       savePersisted();
       this.scene3d.updateAppearance();

@@ -20,7 +20,8 @@ export const PAINT_PRESETS = [
 export const WRAP_OPTIONS = [
   { id: 'none', name: 'Limpio' },
   { id: 'contrast_roof', name: 'Techo Negro' },
-  { id: 'cruisin', name: "Cruisin' 95" }
+  { id: 'cruisin', name: "Cruisin' 95" },
+  { id: 'comic_gti', name: 'Cómic GTI' }
 ];
 
 export const TIRE_OPTIONS = [
@@ -161,7 +162,7 @@ function loadPersisted() {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     const mergedToybox = { ...defaults.toybox, ...(parsed.toybox || {}) };
-    if (!['none', 'contrast_roof', 'cruisin'].includes(mergedToybox.wrap)) {
+    if (!['none', 'contrast_roof', 'cruisin', 'comic_gti'].includes(mergedToybox.wrap)) {
       mergedToybox.wrap = 'contrast_roof';
     }
     return {
