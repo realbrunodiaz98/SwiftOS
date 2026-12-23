@@ -1,45 +1,55 @@
-# SwiftOS — Suzuki Swift 1.2 K12B (2015)
+# SwiftOS — Interfaz 3D y Telemetría para Suzuki Swift 1.2 K12B (2015)
 
-Interfaz minimalista estilo Tesla Model 3 (24/7 Modo Oscuro) diseñada para tu **Celero 5G Tab (10.95" Horizontal)** como complemento visual, de sensores y de salud OBD-II para tu **Suzuki Swift 1.2 mecánico 2015**.
+**SwiftOS** es una Progressive Web App (PWA) 100% offline diseñada para correr en horizontal en una tablet Android (optimizada para **Celero 5G Tab 10.95" / Android 15**) como pantalla complementaria de cabina estilo **Tesla Model 3 v12**, mientras el radio del carro mantiene Android Auto / Waze / música.
 
-## ¿Qué incluye este primer borrador?
-- **Escenario 3D del Suzuki Swift ZC72S (Three.js):**
-  - **Detenido (`0 km/h`)**: arrastra con el dedo para rotar 360° tu Swift.
-  - **En marcha**: la cámara se acomoda automáticamente en **vista trasera 3/4 sobre el carril**, las ruedas giran al ritmo real y el **panel derecho se auto-simplifica** para cero distracciones.
-  - **Luces de freno reales (Stops + 3ra luz LED)**: se encienden automáticamente al detectar desaceleración por acelerómetro/GPS (o con el botón de prueba `● Stops`).
-- **Toybox 3D (Taller de Pintura):**
-  - Acabados **Cromo Líquido, Camaleón/Tornasol, Negro Mate, Rojo Sport, Azul Eléctrico, Amarillo Rally, Blanco Perla, Gris Agencia** + color libre.
-  - Wraps y stickers (**Techo Negro, Franjas Racing, Suzuki Sport, Camo Urbano, Stickers Locos**), rines y placa editable (`P-SWIFT`).
-- **Sensores de la Tablet:**
-  - **Altímetro GPS (msnm)** y **Pendiente (%)** con horizonte visual.
-  - Botón **Nivelar** (calibra el ángulo exacto de tu soporte) + ajuste de sensibilidad de frenado + velocímetro opcional (se puede ocultar).
-  - **Screen Wake Lock** para mantener la pantalla encendida.
-- **Salud K12B + OBD-II Bluetooth (BLE):**
-  - Driver **Web Bluetooth (BLE)** listo para adaptadores ELM327 BLE 4.0+ (ej. *Vgate iCar Pro BLE* o *Veepeak OBDCheck BLE*).
-  - Lee temperatura de refrigerante, voltaje del alternador, RPM, **marcha mecánica calculada (`1`–`5`)** para caja K12B, mezclas STFT/LTFT, carga y códigos DTC.
-  - Checklist de mantenimiento preventivo K12B vinculado al odómetro y alertas inteligentes (sin duplicar consumo de combustible, que sigue en **Drivo**).
-- **Simulador de Ruta + K12B (`DEMO`):**
-  - Pruébalo hoy mismo en casa: simula aceleración, subida de pendiente, frenadas con stops en vivo y datos del motor K12B.
+---
 
-## Cómo subirlo gratis (HTTPS) e instalarlo Offline en tu Celero 5G Tab
-Para que Chrome Android habilite **Instalación PWA, GPS, Acelerómetro y Web Bluetooth**, debe abrirse por **HTTPS**:
+## Características principales (v2.3)
 
-1. **Opción más rápida (30 segundos, gratis):**
-   - Entra a [app.netlify.com/drop](https://app.netlify.com/drop) desde tu compu.
-   - Arrastra y suelta toda la carpeta `swift-os`.
-   - Te dará un enlace `https://....netlify.app`.
-2. **Instalar en tu Celero 5G Tab (Android 15):**
-   - Abre ese enlace en **Chrome** en la tablet (con Wi-Fi la primera vez para que guarde todo offline, incluyendo el motor 3D).
-   - Toca el menú `⋮` → **Agregar a la pantalla principal / Instalar aplicación**.
-   - ¡Listo! A partir de ahí se abre a pantalla completa y funciona **100% sin internet** en tu Swift.
+### 1. Escenario 3D en tiempo real del Suzuki Swift
+- **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs móviles) y halo ambiental dinámico del color de tu carro.
+- **Vistas inteligentes:**
+  - **Detenido (`DETENIDO`):** vista inicial frontal 3/4 lado piloto ligeramente elevada, con rotación libre 360° táctil y *pinch-to-zoom* con 2 dedos.
+  - **En marcha (`EN MARCHA`):** transición suave a cámara centrada detrás del Swift rodando en línea recta dentro de un carril minimalista de 2 líneas continuas.
+  - **Botón `Ocultar Menú` / `☰ Menú`:** esconde el panel flotante derecho y desliza el Swift suavemente al centro exacto de la pantalla en primera plana.
+- **Iluminación automotriz realista:**
+  - **Silvines LED + Neblineros redondos** con haz suave en el piso (botón `☀ LED`).
+  - **Stops traseros en cristal rubí ahumado con 2 intensidades:** cuartos traseros encendidos junto con `☀ LED`, y encendido fuerte + 3er stop LED del spoiler + reflejo rojo en el piso al frenar (detectado por acelerómetro/GPS o con `● Stops`).
 
-## Automatización "Modo Carro" (Opcional, gratis)
-Con **MacroDroid** en tu Celero 5G Tab:
-- **Disparador:** Cargador conectado (USB-C)
-- **Restricción:** No conectado al Wi-Fi de casa
-- **Acciones:** Subir brillo + Abrir app **SwiftOS**
-- *(Otra macro al desconectar cargador: esperar 20s y apagar pantalla).*
+### 2. Toybox 3D (Personalización estilo Tesla)
+- **12 colores minimalistas** en selector de bolitas + color libre HEX + 4 acabados (**Brillo**, **Mate**, **Cromo Líquido**, **Tornasol/Camaleón**).
+- **Techo y Wraps con mapeo tri-planar (capó + ambos costados sin deformación):**
+  - `Limpio`, `Techo Negro` (bitono limpio hasta el borde de ventanas y spoiler), **`⚡ Rayo 95`** (wrap deportivo estilo *Cars*), y **`📁 Subir Wrap PNG`** para probar archivos PNG de templates de Tesla Wraps directamente sobre tu Swift.
+- **4 diseños de rines 3D reales** (`Y-Sport`, `Aero M3`, `5-Star`, `Rally Mesh`) × 4 acabados (`Plata`, `Negro`, `Bronce`, `Cromo`), con discos de freno y mordazas rojas.
+- **Interior y vidrios:** selector de interior **Blanco Tesla** / **Full Negro** y vidrios **Polarizado**, **Cristal** o **Rojo Tesla**.
+- **Placa trasera minimalista editable** (negro mate).
+
+### 3. Viajes, gasolina y odómetro (Tarjeta flotante)
+- Barra flotante de 4 columnas estilo Model 3: **Viaje Actual**, **Desde Gasolina (`km/gal`)**, **Viaje B** y **Odómetro**.
+- Suma kilómetros y tiempo automáticamente por GPS mientras manejas (sin duplicar historial complejo) y al tocarla permite **registrar galones**, ajustar el odómetro manualmente o reiniciar viajes.
+
+### 4. Sensores en vivo + Salud K12B y OBD-II BLE
+- **Altímetro GPS (`msnm`)** y **Pendiente (`%`)** con horizonte visual + calibración con 1 toque (**Nivelar**) y ajuste de sensibilidad de frenado.
+- **Velocímetro grande opcional** y **auto-simplificación al rodar** (mantiene pantalla activa con *Screen Wake Lock*).
+- **Driver Web Bluetooth (OBD-II BLE 4.0+)** listo para adaptadores como *Vgate iCar Pro BLE* / *Veepeak OBDCheck BLE*: lee temperatura de refrigerante (°C), voltaje del alternador (V), RPM, **marcha mecánica calculada (`1`–`5`)** para caja 5-MT K12B, mezclas STFT/LTFT, carga y códigos DTC.
+- **Mantenimiento preventivo K12B** vinculado a alertas y odómetro + **Simulador `DEMO`** integrado para probar todo desde casa.
+
+---
+
+## Instalación en tu tablet (GitHub Pages — Gratis y 100% Offline)
+
+Chrome en Android exige **HTTPS** para instalar la PWA y habilitar GPS, sensores y Web Bluetooth:
+
+1. Sube el contenido de esta carpeta a la raíz de un repositorio público en GitHub (`index.html`, `sw.js`, `manifest.webmanifest`, `suzuki_swift.glb`, `css/`, `js/`, `icons/`).
+2. Activa **Settings → Pages → Branch: `main` / `/ (root)` → Save**.
+3. Abre el enlace `https://<tu-usuario>.github.io/<tu-repo>/` en **Chrome** en tu Celero 5G Tab (con Wi-Fi la primera vez para que el Service Worker guarde todo offline, incluyendo el modelo 3D y Three.js).
+4. Menú `⋮` → **Instalar aplicación / Agregar a la pantalla principal**.
+
+### Automatización "Modo Carro" (Opcional con MacroDroid)
+- **Al conectar cargador USB-C** *(y no estar en el Wi-Fi de casa)* → subir brillo y abrir **SwiftOS**.
+- **Al desconectar cargador** → esperar 20 segundos y apagar/bloquear pantalla.
+
+---
 
 ## Créditos
 - Modelo 3D: **"Suzuki Swift"** por [r34maxpro](https://sketchfab.com/r34maxpro), bajo licencia [Creative Commons Attribution (CC BY)](https://creativecommons.org/licenses/by/4.0/).
-

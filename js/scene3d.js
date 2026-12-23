@@ -718,9 +718,12 @@ export class SwiftScene3D {
     const vWorld = new THREE.Vector3();
     const nWorld = new THREE.Vector3();
 
-    // Paint ENTIRE upper greenhouse roof + upper door frames + rear spoiler cleanly down to window top!
-    // (Removing the avgNy > 0.45 check eliminates the unpainted colored strip above doors & spoiler!)
-    const roofYThreshold = carBox.min.y + carSize.y * 0.802;
+    // Clean C-pillar-safe roof split + 3-Panel Tri-Planar UVs (Hood/Roof center + Left/Right side strips)
+    // Compatible with BOTH our built-in "⚡ Rayo 95" wrap AND standard Tesla Model 3 Wrap PNG templates!
+    const doorRoofY = carBox.min.y + carSize.y * 0.802;
+    const rearSpoilerY = carBox.min.y + carSize.y * 0.868;
+    const cPillarZ = carBox.min.z + carSize.z * 0.255;
+
     const bodyPos = [];
     const bodyNorm = [];
     const bodyUv = [];
@@ -730,20 +733,52 @@ export class SwiftScene3D {
 
     for (let i = 0; i < count; i += 3) {
       let avgY = 0;
-      const triUvs = [];
+      let avgZ = 0;
+      let avgNx = 0;
+      const vertsWorld = [];
 
       for (let k = 0; k < 3; k++) {
-        vWorld.fromBufferAttribute(pos, i + k).applyMatrix4(matWorld);
-        avgY += vWorld.y;
-
-        const u = (vWorld.x - carBox.min.x) / Math.max(0.01, carSize.x);
-        const v = (vWorld.z - carBox.min.z) / Math.max(0.01, carSize.z);
-        triUvs.push(u, v);
+        const vw = new THREE.Vector3().fromBufferAttribute(pos, i + k).applyMatrix4(matWorld);
+        nWorld.fromBufferAttribute(norm, i + k).applyMatrix3(normalMatrix).normalize();
+        vertsWorld.push(vw);
+        avgY += vw.y;
+        avgZ += vw.z;
+        avgNx += nWorld.x;
       }
 
       avgY /= 3;
+      avgZ /= 3;
+      avgNx /= 3;
 
-      const isRoofTri = avgY > roofYThreshold;
+      // Compute clean 3-panel UVs (matches Tesla Wrap PNG layout: Left side | Center Hood/Roof | Right side!)
+      const triUvs = [];
+      for (let k = 0; k < 3; k++) {
+        const vw = vertsWorld[k];
+        const nx = (vw.x - carBox.min.x) / Math.max(0.01, carSize.x);
+        const ny = (vw.y - carBox.min.y) / Math.max(0.01, carSize.y);
+        const nz = (vw.z - carBox.min.z) / Math.max(0.01, carSize.z);
+
+        let u, v;
+        if (avgNx >= 0.55) {
+          // LEFT (Driver) side panel -> Tesla template left strip (u: 0.045..0.21, v: 0.14..0.86)
+          const doorH = Math.min(1, Math.max(0, (ny - 0.14) / 0.56));
+          u = 0.045 + doorH * 0.165;
+          v = 0.14 + nz * 0.72;
+        } else if (avgNx <= -0.55) {
+          // RIGHT (Passenger) side panel -> Tesla template right strip (u: 0.955..0.79, v: 0.14..0.86)
+          const doorH = Math.min(1, Math.max(0, (ny - 0.14) / 0.56));
+          u = 0.955 - doorH * 0.165;
+          v = 0.14 + nz * 0.72;
+        } else {
+          // TOP / HOOD / ROOF / BUMPERS -> Tesla template center column (u: 0.34..0.66, v: 0.05..0.95)
+          u = 0.34 + (1.0 - nx) * 0.32;
+          v = 0.05 + nz * 0.90;
+        }
+        triUvs.push(u, v);
+      }
+
+      // Roof cut: covers full upper door frames cleanly, steps smoothly over C-pillar to spoiler (no dark triangle!)
+      const isRoofTri = avgZ > cPillarZ ? (avgY > doorRoofY) : (avgY > rearSpoilerY);
       const targetPos = isRoofTri ? roofPos : bodyPos;
       const targetNorm = isRoofTri ? roofNorm : bodyNorm;
       const targetUv = isRoofTri ? roofUv : bodyUv;
@@ -1170,171 +1205,241 @@ export class SwiftScene3D {
     canvas.height = 1024;
     const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = (isRoof && wrapId === 'contrast_roof') ? '#0c0f15' : baseColorHex;
-    ctx.fillRect(0, 0, 1024, 1024);
+    if (wrapId === 'mcqueen') {
+      // Built-in "⚡ Rayo 95" (Cars / Lightning McQueen inspired) crisp 3-panel wrap!
+      // Vivid racing red base
+      ctx.fillStyle = isRoof ? '#d8131d' : '#dc141f';
+      ctx.fillRect(0, 0, 1024, 1024);
 
-    if (wrapId === 'comic') {
-      // Iconic Tesla Comic / Manga Sketch Wrap (hand-inked black lines & halftone speed accents!)
-      ctx.strokeStyle = '#0d0f14';
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      // Bold panel contour & hood/fender comic ink lines
-      const lines = [
-        [150, 40, 150, 980, 10], [874, 40, 874, 980, 10],
-        [240, 620, 210, 950, 9], [784, 620, 814, 950, 9],
-        [170, 620, 854, 620, 8], [180, 220, 844, 220, 8],
-        [310, 680, 290, 910, 6], [714, 680, 734, 910, 6],
-        [120, 340, 210, 360, 7], [904, 340, 814, 360, 7],
-        [110, 490, 200, 490, 6], [914, 490, 824, 490, 6],
-        [280, 80, 744, 80, 8], [320, 145, 704, 145, 5],
-        [420, 740, 604, 740, 5], [450, 820, 574, 820, 4]
-      ];
-      lines.forEach(([x1, y1, x2, y2, w]) => {
-        ctx.lineWidth = w;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      });
-      // Manga hatch-shading strokes along sides & hood corners
-      ctx.lineWidth = 4;
-      for (let y = 120; y < 920; y += 36) {
-        ctx.beginPath();
-        ctx.moveTo(70, y);
-        ctx.lineTo(132, y + 18);
-        ctx.moveTo(954, y);
-        ctx.lineTo(892, y + 18);
-        ctx.stroke();
-      }
-      // Subtle comic halftone dots on rear quarter
-      ctx.fillStyle = 'rgba(13, 15, 20, 0.24)';
-      for (let x = 180; x <= 844; x += 34) {
-        for (let y = 80; y <= 210; y += 34) {
-          ctx.beginPath();
-          ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    } else if (wrapId === 'cyber_grid') {
-      // Sleek Synthwave / Cyber Neon grid lines over dark or vibrant paint
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.72)';
-      ctx.lineWidth = 5;
-      for (let x = 64; x < 1024; x += 96) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 1024);
-        ctx.stroke();
-      }
-      for (let y = 64; y < 1024; y += 96) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(1024, y);
-        ctx.stroke();
-      }
-      // Magenta racing center laser accent
-      ctx.strokeStyle = 'rgba(236, 72, 153, 0.92)';
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.moveTo(512, 0);
-      ctx.lineTo(512, 1024);
-      ctx.stroke();
-    } else if (wrapId === 'stripes') {
-      ctx.fillStyle = '#0c0f15';
-      ctx.fillRect(424, 0, 68, 1024);
-      ctx.fillRect(532, 0, 68, 1024);
-      ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      ctx.fillRect(408, 0, 8, 1024);
-      ctx.fillRect(608, 0, 8, 1024);
-    } else if (wrapId === 'jdm_sport') {
-      ctx.save();
-      ctx.translate(512, 512);
-      ctx.rotate(-0.42);
-      ctx.fillStyle = '#d91f32';
-      ctx.fillRect(-800, -110, 1600, 88);
-      ctx.fillStyle = '#f2f5fa';
-      ctx.fillRect(-800, -8, 1600, 26);
-      ctx.fillStyle = '#11151d';
-      ctx.fillRect(-800, 32, 1600, 72);
-      ctx.restore();
-    } else if (wrapId === 'camo') {
-      const tones = ['rgba(14,18,26,0.72)', 'rgba(238,244,255,0.32)', 'rgba(42,50,66,0.62)', 'rgba(115,130,154,0.40)'];
-      const shapes = [
-        [40, 60, 300, 140, 180, 340],
-        [560, 20, 920, 120, 780, 360, 520, 260],
-        [120, 440, 460, 380, 540, 640, 220, 680],
-        [620, 460, 1000, 420, 940, 740, 680, 660],
-        [20, 740, 400, 720, 340, 980, 60, 960],
-        [480, 760, 860, 780, 980, 1000, 540, 990],
-        [300, 160, 620, 240, 520, 440, 280, 360]
-      ];
-      shapes.forEach((pts, idx) => {
-        ctx.fillStyle = tones[idx % tones.length];
-        ctx.beginPath();
-        ctx.moveTo(pts[0], pts[1]);
-        for (let p = 2; p < pts.length; p += 2) ctx.lineTo(pts[p], pts[p + 1]);
-        ctx.closePath();
-        ctx.fill();
-      });
-    } else if (wrapId === 'stickers') {
-      for (let x = 0; x < 1024; x += 48) {
-        for (let y = 36; y < 132; y += 48) {
-          ctx.fillStyle = ((x / 48 + y / 48) % 2 === 0) ? '#ffffff' : '#101319';
-          ctx.fillRect(x, y, 48, 48);
-        }
-      }
-      const stickers = [
-        { x: 220, y: 300, c: '#ff3864', r: 68, type: 'star' },
-        { x: 780, y: 340, c: '#00e5ff', r: 60, type: 'bolt' },
-        { x: 280, y: 720, c: '#ffd60a', r: 72, type: 'bolt' },
-        { x: 760, y: 700, c: '#a855f7', r: 64, type: 'star' },
-        { x: 512, y: 512, c: '#22c55e', r: 80, type: 'ring' }
-      ];
-      stickers.forEach((st) => {
+      if (!isRoof) {
+        // --- 1. HOOD EMBLEM (Center panel, y: 170..380 -> Swift hood!) ---
         ctx.save();
-        ctx.translate(st.x, st.y);
-        ctx.fillStyle = st.c;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 8;
-        if (st.type === 'ring') {
+        ctx.translate(512, 275);
+        // Upside-down in texture space so it reads RIGHT-SIDE UP standing in front of the Swift!
+        ctx.rotate(Math.PI);
+
+        // Dark crimson/gold racing oval badge
+        ctx.fillStyle = '#7a0a10';
+        ctx.strokeStyle = '#ffd000';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 138, 72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner golden racing ring
+        ctx.strokeStyle = '#ff7b00';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 122, 58, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Bold italic "SWIFT" + "95" emblem
+        ctx.fillStyle = '#ffe100';
+        ctx.strokeStyle = '#14080a';
+        ctx.lineWidth = 7;
+        ctx.font = 'italic 900 54px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeText('SWIFT', 0, -10);
+        ctx.fillText('SWIFT', 0, -10);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'italic 800 22px system-ui, sans-serif';
+        ctx.fillText('RACING · 95', 0, 34);
+        ctx.restore();
+
+        // --- 2. REAR TRUNK ACCENT (Center bottom, y: 810..920) ---
+        ctx.save();
+        ctx.translate(512, 860);
+        ctx.fillStyle = '#ffe100';
+        ctx.strokeStyle = '#12080a';
+        ctx.lineWidth = 6;
+        ctx.font = 'italic 900 44px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeText('95', 0, 0);
+        ctx.fillText('95', 0, 0);
+        ctx.restore();
+
+        // --- 3. LEFT & RIGHT SIDE DOOR PANELS (Lightning Bolt + 95 + Sponsors!) ---
+        // Left side strip: x in [46..215], top of door at x=215, bottom at x=46, front at y=140, rear at y=880
+        // Right side strip: x in [809..978], top of door at x=809, bottom at x=978, front at y=140, rear at y=880
+        const drawSidePanel = (isLeft) => {
+          ctx.save();
+          // Transform into a clean car-side box:
+          // local X: 0 (rear) -> 700 (front), local Y: 0 (top of door) -> 168 (bottom skirt)
+          if (isLeft) {
+            ctx.translate(215, 860);
+            ctx.rotate(-Math.PI / 2);
+            ctx.scale(1, -1); // maps (X,Y) -> (215 - Y, 860 - X) inside [47..215, 160..860]!
+          } else {
+            ctx.translate(809, 860);
+            ctx.rotate(-Math.PI / 2); // maps (X,Y) -> (809 + Y, 860 - X) inside [809..977, 160..860]!
+          }
+
+          // Subtle orange halftone dot glow at rear behind lightning bolt
+          ctx.fillStyle = 'rgba(255, 196, 0, 0.45)';
+          for (let px = 40; px < 390; px += 18) {
+            for (let py = 20; py < 155; py += 18) {
+              ctx.beginPath();
+              ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // Iconic Sharp Racing Lightning Bolt shooting forward!
+          const boltGrad = ctx.createLinearGradient(60, 0, 560, 0);
+          boltGrad.addColorStop(0.0, '#ff5900');
+          boltGrad.addColorStop(0.45, '#ffbe0b');
+          boltGrad.addColorStop(1.0, '#fff200');
+          ctx.fillStyle = boltGrad;
+          ctx.strokeStyle = '#120b0e';
+          ctx.lineWidth = 7;
           ctx.beginPath();
-          ctx.arc(0, 0, st.r, 0, Math.PI * 2);
+          ctx.moveTo(565, 62);   // sharp front tip pointing toward front fender
+          ctx.lineTo(355, 18);   // upper peak
+          ctx.lineTo(382, 58);   // upper notch
+          ctx.lineTo(150, 26);   // rear upper wing
+          ctx.lineTo(50, 146);   // rear bottom corner
+          ctx.lineTo(290, 144);  // mid bottom
+          ctx.lineTo(265, 102);  // lower notch
+          ctx.lineTo(440, 128);  // front lower wing
+          ctx.closePath();
+          ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 48px system-ui';
+
+          // Giant Racing "95" with crisp black + white outline & fire gradient!
+          ctx.save();
+          // Ensure "95" reads cleanly left-to-right on BOTH doors when viewed from outside!
+          ctx.translate(245, 92);
+          if (isLeft) {
+            ctx.scale(-1, 1);
+          }
+          const numGrad = ctx.createLinearGradient(0, -55, 0, 50);
+          numGrad.addColorStop(0.0, '#fff700');
+          numGrad.addColorStop(0.55, '#ff8800');
+          numGrad.addColorStop(1.0, '#e0111f');
+
+          ctx.font = 'italic 900 112px system-ui, -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('SWIFT', 0, 0);
-        } else if (st.type === 'bolt') {
-          ctx.beginPath();
-          ctx.moveTo(12, -st.r);
-          ctx.lineTo(-32, 8);
-          ctx.lineTo(4, 8);
-          ctx.lineTo(-16, st.r);
-          ctx.lineTo(36, -8);
-          ctx.lineTo(0, -8);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          ctx.beginPath();
-          for (let i = 0; i < 10; i++) {
-            const rad = i % 2 === 0 ? st.r : st.r * 0.45;
-            const a = (i * Math.PI) / 5 - Math.PI / 2;
-            if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-          }
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        }
-        ctx.restore();
-      });
+          ctx.lineJoin = 'round';
+
+          ctx.strokeStyle = '#0e0a0c';
+          ctx.lineWidth = 18;
+          ctx.strokeText('95', 0, 0);
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 9;
+          ctx.strokeText('95', 0, 0);
+
+          ctx.fillStyle = numGrad;
+          ctx.fillText('95', 0, 0);
+          ctx.restore();
+
+          // Classic Front Fender Mini-Sponsor Decals Stack!
+          const decals = [
+            { x: 560, y: 24, w: 48, h: 18, bg: '#ffd000', txt: 'CUP' },
+            { x: 560, y: 46, w: 48, h: 18, bg: '#1d4ed8', txt: 'K12B' },
+            { x: 560, y: 68, w: 48, h: 18, bg: '#16a34a', txt: 'GT' },
+            { x: 560, y: 90, w: 48, h: 18, bg: '#ffffff', txt: '95' },
+            { x: 614, y: 34, w: 44, h: 18, bg: '#f97316', txt: 'PRO' },
+            { x: 614, y: 56, w: 44, h: 18, bg: '#111827', txt: 'JDM' }
+          ];
+          decals.forEach((d) => {
+            ctx.fillStyle = d.bg;
+            ctx.strokeStyle = '#111';
+            ctx.lineWidth = 2;
+            ctx.fillRect(d.x, d.y, d.w, d.h);
+            ctx.strokeRect(d.x, d.y, d.w, d.h);
+            ctx.fillStyle = d.bg === '#ffffff' || d.bg === '#ffd000' ? '#111' : '#fff';
+            ctx.font = 'bold 11px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(d.txt, d.x + d.w / 2, d.y + d.h / 2);
+          });
+
+          ctx.restore();
+        };
+
+        drawSidePanel(true);
+        drawSidePanel(false);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
     }
+
+    ctx.fillStyle = (isRoof && wrapId === 'contrast_roof') ? '#0c0f15' : baseColorHex;
+    ctx.fillRect(0, 0, 1024, 1024);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.needsUpdate = true;
     return tex;
+  }
+
+  loadCustomWrapPNG(dataUrl, fallbackBgColor) {
+    if (!dataUrl || !THREE) return;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      // Sample dominant non-transparent color from the PNG so any gaps between Tesla panels blend seamlessly!
+      const probe = document.createElement('canvas');
+      probe.width = 64;
+      probe.height = 64;
+      const pctx = probe.getContext('2d');
+      pctx.drawImage(img, 0, 0, 64, 64);
+      const data = pctx.getImageData(0, 0, 64, 64).data;
+      let rSum = 0, gSum = 0, bSum = 0, count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] > 200) {
+          rSum += data[i];
+          gSum += data[i + 1];
+          bSum += data[i + 2];
+          count++;
+        }
+      }
+      const bgFill = count > 20
+        ? `rgb(${Math.round(rSum / count)}, ${Math.round(gSum / count)}, ${Math.round(bSum / count)})`
+        : fallbackBgColor;
+
+      ctx.fillStyle = bgFill;
+      ctx.fillRect(0, 0, 1024, 1024);
+      ctx.drawImage(img, 0, 0, 1024, 1024);
+
+      if (this.bodyWrapTexture) this.bodyWrapTexture.dispose();
+      if (this.roofWrapTexture) this.roofWrapTexture.dispose();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+
+      this.bodyWrapTexture = tex;
+      this.bodyMaterial.map = tex;
+      this.bodyMaterial.color.set('#ffffff');
+      this.bodyMaterial.needsUpdate = true;
+
+      // Paint roof solid dominant color cleanly (Tesla wrap PNGs leave roof transparent for glass!)
+      this.roofMaterial.map = null;
+      this.roofMaterial.color.set(bgFill);
+      this.roofMaterial.needsUpdate = true;
+
+      if (this.studioAuraSprite) {
+        const ac = new THREE.Color(bgFill).lerp(new THREE.Color('#e6ebf5'), 0.25);
+        this.studioAuraSprite.material.color.copy(ac);
+      }
+    };
+    img.src = dataUrl;
   }
 
   updatePlateTexture(text) {
@@ -1386,10 +1491,11 @@ export class SwiftScene3D {
     if (this.bodyWrapTexture) this.bodyWrapTexture.dispose();
     if (this.roofWrapTexture) this.roofWrapTexture.dispose();
 
-    const useBodyTexture = wrap && wrap !== 'none' && wrap !== 'contrast_roof';
-    if (useBodyTexture) {
-      this.bodyWrapTexture = this.createWrapTexture(color, wrap, false);
-      this.roofWrapTexture = this.createWrapTexture(color, wrap, true);
+    if (wrap === 'custom_png' && state.toybox.customWrapDataUrl) {
+      this.loadCustomWrapPNG(state.toybox.customWrapDataUrl, color);
+    } else if (wrap === 'mcqueen') {
+      this.bodyWrapTexture = this.createWrapTexture(color, 'mcqueen', false);
+      this.roofWrapTexture = this.createWrapTexture(color, 'mcqueen', true);
       this.bodyMaterial.map = this.bodyWrapTexture;
       this.roofMaterial.map = this.roofWrapTexture;
       this.bodyMaterial.color.set('#ffffff');

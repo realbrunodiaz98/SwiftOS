@@ -109,6 +109,7 @@ export class UIController {
       customColorHex: document.getElementById('custom-color-hex'),
       finishBtns: document.querySelectorAll('[data-finish-type]'),
       wrapOptions: document.getElementById('wrap-options'),
+      customWrapInput: document.getElementById('custom-wrap-input'),
       rimStyleOptions: document.getElementById('rim-style-options'),
       rimOptions: document.getElementById('rim-options'),
       interiorOptions: document.getElementById('interior-options'),
@@ -354,10 +355,41 @@ export class UIController {
     this.el.wrapOptions.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-wrap]');
       if (!btn) return;
-      state.toybox.wrap = btn.dataset.wrap;
+      const chosen = btn.dataset.wrap;
+      if (chosen === 'custom_png' && !state.toybox.customWrapDataUrl) {
+        this.el.customWrapInput.click();
+        return;
+      }
+      state.toybox.wrap = chosen;
+      if (chosen === 'mcqueen') {
+        state.toybox.finish = 'gloss';
+        state.toybox.color = '#d41324';
+      }
       savePersisted();
       this.scene3d.updateAppearance();
       this.renderToyboxState();
+    });
+
+    // Toybox: Upload any Tesla Wrap PNG (maps hood + left + right sides automatically!)
+    this.el.customWrapInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.toybox.customWrapDataUrl = reader.result;
+        state.toybox.wrap = 'custom_png';
+        state.toybox.finish = 'gloss';
+        try {
+          savePersisted();
+        } catch {
+          // If PNG is very large for localStorage, still apply in-memory cleanly!
+        }
+        this.scene3d.updateAppearance();
+        this.renderToyboxState();
+        this.showToast('Wrap PNG aplicado sobre tu Swift');
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
     });
 
     // Toybox: Rim 3D Style
