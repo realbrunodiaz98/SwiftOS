@@ -233,21 +233,21 @@ html, body {
 .hud-speed-block {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
 }
 
 .hud-speed-val {
-  font-size: 58px;
-  font-weight: 300;
-  line-height: 0.92;
-  letter-spacing: -0.03em;
+  font-size: 84px;
+  font-weight: 200;
+  line-height: 0.88;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
-  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.72);
 }
 
 .hud-speed-unit {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--text-secondary);
@@ -1468,6 +1468,6 @@ html, body {
     bottom: calc(48% + 22px);
   }
   .hud-speed-val {
-    font-size: 42px;
+    font-size: 58px;
   }
 }

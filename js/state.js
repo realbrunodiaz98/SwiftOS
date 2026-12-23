@@ -19,13 +19,7 @@ export const PAINT_PRESETS = [
 
 export const WRAP_OPTIONS = [
   { id: 'none', name: 'Limpio' },
-  { id: 'contrast_roof', name: 'Techo Negro' },
-  { id: 'comic', name: 'Cómic / Sketch' },
-  { id: 'stripes', name: 'Franjas Racing' },
-  { id: 'jdm_sport', name: 'Suzuki Sport' },
-  { id: 'camo', name: 'Camo Urbano' },
-  { id: 'cyber_grid', name: 'Cyber Neón' },
-  { id: 'stickers', name: 'Stickers Locos' }
+  { id: 'contrast_roof', name: 'Techo Negro' }
 ];
 
 export const INTERIOR_OPTIONS = [
@@ -156,8 +150,12 @@ function loadPersisted() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
+    const mergedToybox = { ...defaults.toybox, ...(parsed.toybox || {}) };
+    if (mergedToybox.wrap !== 'none' && mergedToybox.wrap !== 'contrast_roof') {
+      mergedToybox.wrap = 'contrast_roof';
+    }
     return {
-      toybox: { ...defaults.toybox, ...(parsed.toybox || {}) },
+      toybox: mergedToybox,
       settings: { ...defaults.settings, ...(parsed.settings || {}) },
       maintenance: {
         odometerKm: parsed.maintenance?.odometerKm ?? defaults.maintenance.odometerKm,

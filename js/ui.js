@@ -241,7 +241,7 @@ export class UIController {
         return;
       }
       closeTripModal();
-      this.showToast(`Tanqueada guardada · ${state.trips.lastFuelKmPerGal} km/gal`);
+      this.showToast(`Guardado · ${state.trips.lastFuelKmPerGal} km/gal`);
     });
 
     this.el.btnSaveOdo.addEventListener('click', () => {
@@ -563,7 +563,7 @@ export class UIController {
     this.el.tripFuelKm.textContent = `${sinceFuelKm.toFixed(1)} km`;
     this.el.tripFuelEff.textContent = t.lastFuelKmPerGal ? `${t.lastFuelKmPerGal} km/gal` : '-- km/gal';
     this.el.tripBKm.textContent = `${(t.tripBKm || 0).toFixed(1)} km`;
-    this.el.tripFuelGal.textContent = t.lastFuelGallons ? `Últ: ${t.lastFuelGallons} gal` : 'Sin tanqueada';
+    this.el.tripFuelGal.textContent = t.lastFuelGallons ? `Últ: ${t.lastFuelGallons} gal` : 'Sin registro';
     this.el.tripOdoKm.textContent = `${Math.round(odo).toLocaleString('es-GT')} km`;
   }
 

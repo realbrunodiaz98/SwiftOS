@@ -92,7 +92,8 @@ export class SwiftScene3D {
     this.scene.background = new THREE.Color(0x15171d);
     this.scene.fog = new THREE.Fog(0x15171d, 14, 36);
 
-    this.camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 140);
+    // Tighter near/far planes (0.4..75) quadruple mobile GPU depth-buffer precision -> eliminates flickering!
+    this.camera = new THREE.PerspectiveCamera(34, width / height, 0.4, 75);
     this.applyCameraFrameOffset(width, height);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -267,21 +268,24 @@ export class SwiftScene3D {
   }
 
   buildStudioFloorAndLanes() {
-    // 1. Lightweight circular floor reflector (256x256 = fast + naturally soft glossy reflection!)
+    // Clean vertical layer spacing + polygonOffset + strict renderOrder so mobile GPUs (MediaTek/Mali)
+    // NEVER suffer depth-buffer Z-fighting (the flickering dark crescent around the car)!
     if (Reflector) {
       const mirrorGeo = new THREE.CircleGeometry(6.8, 48);
       const reflector = new Reflector(mirrorGeo, {
-        clipBias: 0.003,
+        clipBias: 0.005,
         textureWidth: 256,
         textureHeight: 256,
         color: 0x9aa0ad
       });
       reflector.rotation.x = -Math.PI / 2;
-      reflector.position.y = -0.004;
+      reflector.position.y = -0.022;
+      reflector.renderOrder = 0;
+      reflector.material.depthWrite = false;
       this.scene.add(reflector);
     }
 
-    // 2. Pure #15171d alpha-only veil (identical RGB across every stop -> ZERO visible circle edge EVER!)
+    // Pure #15171d alpha-only veil sitting cleanly above reflector with polygonOffset (zero Z-fighting!)
     const veilCanvas = document.createElement('canvas');
     veilCanvas.width = 512;
     veilCanvas.height = 512;
@@ -303,12 +307,16 @@ export class SwiftScene3D {
         map: veilTex,
         transparent: true,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         toneMapped: false,
         fog: false
       })
     );
     veilMesh.rotation.x = -Math.PI / 2;
-    veilMesh.position.y = 0.001;
+    veilMesh.position.y = -0.004;
+    veilMesh.renderOrder = 1;
     this.scene.add(veilMesh);
 
     // 3. Real-width centered highway lane lines (Swift centered inside a proper 3.8m lane!)
@@ -336,6 +344,9 @@ export class SwiftScene3D {
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
       toneMapped: false
     });
     this.laneFadeMaterials.push({ mat: laneLineMat, maxOpacity: 0.65 });
@@ -344,14 +355,14 @@ export class SwiftScene3D {
     const laneGeo = new THREE.PlaneGeometry(0.055, 52);
     const leftLane = new THREE.Mesh(laneGeo, laneLineMat);
     leftLane.rotation.x = -Math.PI / 2;
-    leftLane.position.set(-1.85, 0.008, 2.0);
-    leftLane.renderOrder = 3;
+    leftLane.position.set(-1.85, 0.016, 2.0);
+    leftLane.renderOrder = 4;
     this.laneGroup.add(leftLane);
 
     const rightLane = new THREE.Mesh(laneGeo, laneLineMat);
     rightLane.rotation.x = -Math.PI / 2;
-    rightLane.position.set(1.85, 0.008, 2.0);
-    rightLane.renderOrder = 3;
+    rightLane.position.set(1.85, 0.016, 2.0);
+    rightLane.renderOrder = 4;
     this.laneGroup.add(rightLane);
 
     // Soft red brake reflection glow on floor behind bumper
@@ -363,11 +374,15 @@ export class SwiftScene3D {
         transparent: true,
         opacity: 0,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
         blending: THREE.AdditiveBlending
       })
     );
     this.brakeRoadGlowMesh.rotation.x = -Math.PI / 2;
-    this.brakeRoadGlowMesh.position.set(0, 0.008, -2.35);
+    this.brakeRoadGlowMesh.position.set(0, 0.012, -2.35);
+    this.brakeRoadGlowMesh.renderOrder = 3;
     this.scene.add(this.brakeRoadGlowMesh);
   }
 
@@ -390,11 +405,15 @@ export class SwiftScene3D {
       new THREE.MeshBasicMaterial({
         map: new THREE.CanvasTexture(shCanvas),
         transparent: true,
-        depthWrite: false
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3
       })
     );
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.set(0, 0.004, 0);
+    shadowPlane.position.set(0, 0.005, 0);
+    shadowPlane.renderOrder = 2;
     this.scene.add(shadowPlane);
   }
 
@@ -838,14 +857,14 @@ export class SwiftScene3D {
 
     const headlightMat = new THREE.MeshPhysicalMaterial({
       map: mesh.material?.map || null,
-      color: 0xd0d8e4,
-      emissive: new THREE.Color(0xdceeff),
-      emissiveIntensity: 0.18,
+      color: 0xd8e2f0,
+      emissive: new THREE.Color(0xe0f0ff),
+      emissiveIntensity: 0.42,
       roughness: 0.06,
-      metalness: 0.18,
+      metalness: 0.16,
       clearcoat: 1.0,
       clearcoatRoughness: 0.04,
-      envMapIntensity: 1.8
+      envMapIntensity: 1.9
     });
     this.headlightGlassMat = headlightMat;
 
@@ -997,34 +1016,34 @@ export class SwiftScene3D {
     const zHead = carBox.max.z - carSize.z * 0.085;
     const xHead = carSize.x * 0.305;
 
-    // Exact center of the round lower fog-lamp lenses (not the outer bumper triangle!)
-    const yFog = carBox.min.y + carSize.y * 0.205;
-    const zFog = carBox.max.z - carSize.z * 0.05;
-    const xFog = carSize.x * 0.278;
+    // Centered EXACTLY inside the real round fog-lamp cavity (shifted outward & upward from zoom ref!)
+    const yFog = carBox.min.y + carSize.y * 0.242;
+    const zFog = carBox.max.z - carSize.z * 0.068;
+    const xFog = carSize.x * 0.322;
 
     const fogBulbMat = new THREE.MeshBasicMaterial({ color: 0xf4f9ff, toneMapped: false });
 
     [-1, 1].forEach((side) => {
-      // Soft LED glow centered directly over each headlight lens
+      // Intense crisp LED glow centered directly over each headlight lens
       const halo = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: ledGlowTex,
-          color: 0xeaf4ff,
+          color: 0xeef6ff,
           transparent: true,
-          opacity: 0.62,
+          opacity: 0.78,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
           toneMapped: false
         })
       );
-      halo.position.set(side * xHead, yHead, zHead);
-      halo.scale.set(0.42, 0.28, 1);
+      halo.position.set(side * xHead, yHead, zHead + 0.02);
+      halo.scale.set(0.52, 0.35, 1);
       this.headlightGroup.add(halo);
 
-      // Actual glowing round LED fog lamp lens + soft halo right inside each fog circle!
-      const fogBulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), fogBulbMat);
-      fogBulb.scale.set(1.0, 1.0, 0.45);
-      fogBulb.position.set(side * xFog, yFog, zFog + 0.015);
+      // Glowing round LED fog lamp lens seated dead-center inside each fog circle!
+      const fogBulb = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), fogBulbMat);
+      fogBulb.scale.set(1.0, 1.0, 0.42);
+      fogBulb.position.set(side * xFog, yFog, zFog + 0.014);
       this.headlightGroup.add(fogBulb);
 
       const fogHalo = new THREE.Sprite(
@@ -1032,13 +1051,13 @@ export class SwiftScene3D {
           map: fogGlowTex,
           color: 0xeef6ff,
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.74,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
           toneMapped: false
         })
       );
-      fogHalo.position.set(side * xFog, yFog, zFog + 0.05);
+      fogHalo.position.set(side * xFog, yFog, zFog + 0.045);
       fogHalo.scale.set(0.28, 0.24, 1);
       this.headlightGroup.add(fogHalo);
     });
@@ -1074,13 +1093,16 @@ export class SwiftScene3D {
         transparent: true,
         opacity: 0.88,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
         blending: THREE.AdditiveBlending,
         toneMapped: false
       })
     );
     poolMesh.rotation.x = -Math.PI / 2;
-    poolMesh.position.set(0, 0.007, carBox.max.z + 1.05);
-    poolMesh.renderOrder = 2;
+    poolMesh.position.set(0, 0.011, carBox.max.z + 1.05);
+    poolMesh.renderOrder = 3;
     this.headlightGroup.add(poolMesh);
 
     // Subtle real front light so the glossy floor reflects the headlights organically
@@ -1481,13 +1503,13 @@ export class SwiftScene3D {
       this.glassMaterial.needsUpdate = true;
     }
 
-    // Modern LED Headlights visibility + headlight lens emissive sync (crisp, never blown out!)
+    // Modern LED Headlights visibility + crisp intense headlight lens emissive
     const ledsOn = state.toybox.headlightsOn !== false;
     if (this.headlightGroup) {
       this.headlightGroup.visible = ledsOn;
     }
     if (this.headlightGlassMat) {
-      this.headlightGlassMat.emissiveIntensity = ledsOn ? 0.18 : 0.03;
+      this.headlightGlassMat.emissiveIntensity = ledsOn ? 0.42 : 0.03;
     }
 
     this.updatePlateTexture(plate);
