@@ -699,122 +699,32 @@ export class SwiftScene3D {
   }
 
   prepareBodyMeshForToybox(mesh, carBox, carSize) {
-    // Keep original smooth vertex normals intact BEFORE converting to non-indexed
-    // (avoiding computeVertexNormals() after toNonIndexed() eliminates triangle faceting!)
-    let srcGeo = mesh.geometry;
-    if (!srcGeo.attributes.normal) {
-      srcGeo.computeVertexNormals();
+    // Keep original smooth indexed geometry 100% intact!
+    // Assign exact normalized height (ny = 0..1) into UV.y so "Techo Negro" cuts PIXEL-EXACT
+    // along a razor-sharp horizontal line (ZERO jagged mesh triangles on C-pillar or spoiler!).
+    const geo = mesh.geometry.clone();
+    if (!geo.attributes.normal) {
+      geo.computeVertexNormals();
     }
-    const geo = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
 
     mesh.updateWorldMatrix(true, false);
     const matWorld = mesh.matrixWorld;
-    const normalMatrix = new THREE.Matrix3().getNormalMatrix(matWorld);
-
     const pos = geo.attributes.position;
-    const norm = geo.attributes.normal;
     const count = pos.count;
-
+    const uvs = new Float32Array(count * 2);
     const vWorld = new THREE.Vector3();
-    const nWorld = new THREE.Vector3();
 
-    // Clean C-pillar-safe roof split + 3-Panel Tri-Planar UVs (Hood/Roof center + Left/Right side strips)
-    // Compatible with BOTH our built-in "⚡ Rayo 95" wrap AND standard Tesla Model 3 Wrap PNG templates!
-    const doorRoofY = carBox.min.y + carSize.y * 0.802;
-    const rearSpoilerY = carBox.min.y + carSize.y * 0.868;
-    const cPillarZ = carBox.min.z + carSize.z * 0.255;
-
-    const bodyPos = [];
-    const bodyNorm = [];
-    const bodyUv = [];
-    const roofPos = [];
-    const roofNorm = [];
-    const roofUv = [];
-
-    for (let i = 0; i < count; i += 3) {
-      let avgY = 0;
-      let avgZ = 0;
-      let avgNx = 0;
-      const vertsWorld = [];
-
-      for (let k = 0; k < 3; k++) {
-        const vw = new THREE.Vector3().fromBufferAttribute(pos, i + k).applyMatrix4(matWorld);
-        nWorld.fromBufferAttribute(norm, i + k).applyMatrix3(normalMatrix).normalize();
-        vertsWorld.push(vw);
-        avgY += vw.y;
-        avgZ += vw.z;
-        avgNx += nWorld.x;
-      }
-
-      avgY /= 3;
-      avgZ /= 3;
-      avgNx /= 3;
-
-      // Compute clean 3-panel UVs (matches Tesla Wrap PNG layout: Left side | Center Hood/Roof | Right side!)
-      const triUvs = [];
-      for (let k = 0; k < 3; k++) {
-        const vw = vertsWorld[k];
-        const nx = (vw.x - carBox.min.x) / Math.max(0.01, carSize.x);
-        const ny = (vw.y - carBox.min.y) / Math.max(0.01, carSize.y);
-        const nz = (vw.z - carBox.min.z) / Math.max(0.01, carSize.z);
-
-        let u, v;
-        if (avgNx >= 0.55) {
-          // LEFT (Driver) side panel -> Tesla template left strip (u: 0.045..0.21, v: 0.14..0.86)
-          const doorH = Math.min(1, Math.max(0, (ny - 0.14) / 0.56));
-          u = 0.045 + doorH * 0.165;
-          v = 0.14 + nz * 0.72;
-        } else if (avgNx <= -0.55) {
-          // RIGHT (Passenger) side panel -> Tesla template right strip (u: 0.955..0.79, v: 0.14..0.86)
-          const doorH = Math.min(1, Math.max(0, (ny - 0.14) / 0.56));
-          u = 0.955 - doorH * 0.165;
-          v = 0.14 + nz * 0.72;
-        } else {
-          // TOP / HOOD / ROOF / BUMPERS -> Tesla template center column (u: 0.34..0.66, v: 0.05..0.95)
-          u = 0.34 + (1.0 - nx) * 0.32;
-          v = 0.05 + nz * 0.90;
-        }
-        triUvs.push(u, v);
-      }
-
-      // Roof cut: covers full upper door frames cleanly, steps smoothly over C-pillar to spoiler (no dark triangle!)
-      const isRoofTri = avgZ > cPillarZ ? (avgY > doorRoofY) : (avgY > rearSpoilerY);
-      const targetPos = isRoofTri ? roofPos : bodyPos;
-      const targetNorm = isRoofTri ? roofNorm : bodyNorm;
-      const targetUv = isRoofTri ? roofUv : bodyUv;
-
-      for (let k = 0; k < 3; k++) {
-        targetPos.push(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k));
-        targetNorm.push(norm.getX(i + k), norm.getY(i + k), norm.getZ(i + k));
-        targetUv.push(triUvs[k * 2], triUvs[k * 2 + 1]);
-      }
+    for (let i = 0; i < count; i++) {
+      vWorld.fromBufferAttribute(pos, i).applyMatrix4(matWorld);
+      const nz = (vWorld.z - carBox.min.z) / Math.max(0.01, carSize.z);
+      const ny = (vWorld.y - carBox.min.y) / Math.max(0.01, carSize.y);
+      uvs[i * 2] = Math.min(1, Math.max(0, nz));
+      uvs[i * 2 + 1] = Math.min(1, Math.max(0, ny));
     }
 
-    const bodyVertCount = bodyPos.length / 3;
-    const roofVertCount = roofPos.length / 3;
-
-    const mergedPos = new Float32Array(bodyPos.length + roofPos.length);
-    mergedPos.set(bodyPos, 0);
-    mergedPos.set(roofPos, bodyPos.length);
-
-    const mergedNorm = new Float32Array(bodyNorm.length + roofNorm.length);
-    mergedNorm.set(bodyNorm, 0);
-    mergedNorm.set(roofNorm, bodyNorm.length);
-
-    const mergedUv = new Float32Array(bodyUv.length + roofUv.length);
-    mergedUv.set(bodyUv, 0);
-    mergedUv.set(roofUv, bodyUv.length);
-
-    const newGeo = new THREE.BufferGeometry();
-    newGeo.setAttribute('position', new THREE.BufferAttribute(mergedPos, 3));
-    newGeo.setAttribute('normal', new THREE.BufferAttribute(mergedNorm, 3));
-    newGeo.setAttribute('uv', new THREE.BufferAttribute(mergedUv, 2));
-    newGeo.clearGroups();
-    newGeo.addGroup(0, bodyVertCount, 0);
-    newGeo.addGroup(bodyVertCount, roofVertCount, 1);
-
-    mesh.geometry = newGeo;
-    mesh.material = [this.bodyMaterial, this.roofMaterial];
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    mesh.geometry = geo;
+    mesh.material = this.bodyMaterial;
   }
 
   applyBlackoutGrilleSplit(mesh, carBox, carSize) {
@@ -1199,247 +1109,29 @@ export class SwiftScene3D {
     this.updatePlateTexture(state.toybox.plate);
   }
 
-  createWrapTexture(baseColorHex, wrapId, isRoof = false) {
+  createTwoToneRoofTexture(baseColorHex) {
+    // Pixel-exact two-tone mask along normalized height V = ny (V=1 top of roof -> y=0 in canvas, V=0 bottom -> y=512).
+    // Cuts cleanly right at the top edge of the windows & rear spoiler with ZERO jagged triangles!
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 1024;
+    canvas.width = 16;
+    canvas.height = 512;
     const ctx = canvas.getContext('2d');
 
-    if (wrapId === 'mcqueen') {
-      // Built-in "⚡ Rayo 95" (Cars / Lightning McQueen inspired) crisp 3-panel wrap!
-      // Vivid racing red base
-      ctx.fillStyle = isRoof ? '#d8131d' : '#dc141f';
-      ctx.fillRect(0, 0, 1024, 1024);
+    // Roof cutoff at ny = 0.802 -> canvas y = (1 - 0.802) * 512 ≈ 101px from top
+    const cutY = Math.round((1 - 0.802) * 512);
 
-      if (!isRoof) {
-        // --- 1. HOOD EMBLEM (Center panel, y: 170..380 -> Swift hood!) ---
-        ctx.save();
-        ctx.translate(512, 275);
-        // Upside-down in texture space so it reads RIGHT-SIDE UP standing in front of the Swift!
-        ctx.rotate(Math.PI);
+    ctx.fillStyle = '#090b10'; // Gloss piano black roof & spoiler
+    ctx.fillRect(0, 0, 16, cutY);
 
-        // Dark crimson/gold racing oval badge
-        ctx.fillStyle = '#7a0a10';
-        ctx.strokeStyle = '#ffd000';
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 138, 72, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Inner golden racing ring
-        ctx.strokeStyle = '#ff7b00';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 122, 58, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Bold italic "SWIFT" + "95" emblem
-        ctx.fillStyle = '#ffe100';
-        ctx.strokeStyle = '#14080a';
-        ctx.lineWidth = 7;
-        ctx.font = 'italic 900 54px system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.strokeText('SWIFT', 0, -10);
-        ctx.fillText('SWIFT', 0, -10);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'italic 800 22px system-ui, sans-serif';
-        ctx.fillText('RACING · 95', 0, 34);
-        ctx.restore();
-
-        // --- 2. REAR TRUNK ACCENT (Center bottom, y: 810..920) ---
-        ctx.save();
-        ctx.translate(512, 860);
-        ctx.fillStyle = '#ffe100';
-        ctx.strokeStyle = '#12080a';
-        ctx.lineWidth = 6;
-        ctx.font = 'italic 900 44px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.strokeText('95', 0, 0);
-        ctx.fillText('95', 0, 0);
-        ctx.restore();
-
-        // --- 3. LEFT & RIGHT SIDE DOOR PANELS (Lightning Bolt + 95 + Sponsors!) ---
-        // Left side strip: x in [46..215], top of door at x=215, bottom at x=46, front at y=140, rear at y=880
-        // Right side strip: x in [809..978], top of door at x=809, bottom at x=978, front at y=140, rear at y=880
-        const drawSidePanel = (isLeft) => {
-          ctx.save();
-          // Transform into a clean car-side box:
-          // local X: 0 (rear) -> 700 (front), local Y: 0 (top of door) -> 168 (bottom skirt)
-          if (isLeft) {
-            ctx.translate(215, 860);
-            ctx.rotate(-Math.PI / 2);
-            ctx.scale(1, -1); // maps (X,Y) -> (215 - Y, 860 - X) inside [47..215, 160..860]!
-          } else {
-            ctx.translate(809, 860);
-            ctx.rotate(-Math.PI / 2); // maps (X,Y) -> (809 + Y, 860 - X) inside [809..977, 160..860]!
-          }
-
-          // Subtle orange halftone dot glow at rear behind lightning bolt
-          ctx.fillStyle = 'rgba(255, 196, 0, 0.45)';
-          for (let px = 40; px < 390; px += 18) {
-            for (let py = 20; py < 155; py += 18) {
-              ctx.beginPath();
-              ctx.arc(px, py, 4.2, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-
-          // Iconic Sharp Racing Lightning Bolt shooting forward!
-          const boltGrad = ctx.createLinearGradient(60, 0, 560, 0);
-          boltGrad.addColorStop(0.0, '#ff5900');
-          boltGrad.addColorStop(0.45, '#ffbe0b');
-          boltGrad.addColorStop(1.0, '#fff200');
-          ctx.fillStyle = boltGrad;
-          ctx.strokeStyle = '#120b0e';
-          ctx.lineWidth = 7;
-          ctx.beginPath();
-          ctx.moveTo(565, 62);   // sharp front tip pointing toward front fender
-          ctx.lineTo(355, 18);   // upper peak
-          ctx.lineTo(382, 58);   // upper notch
-          ctx.lineTo(150, 26);   // rear upper wing
-          ctx.lineTo(50, 146);   // rear bottom corner
-          ctx.lineTo(290, 144);  // mid bottom
-          ctx.lineTo(265, 102);  // lower notch
-          ctx.lineTo(440, 128);  // front lower wing
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // Giant Racing "95" with crisp black + white outline & fire gradient!
-          ctx.save();
-          // Ensure "95" reads cleanly left-to-right on BOTH doors when viewed from outside!
-          ctx.translate(245, 92);
-          if (isLeft) {
-            ctx.scale(-1, 1);
-          }
-          const numGrad = ctx.createLinearGradient(0, -55, 0, 50);
-          numGrad.addColorStop(0.0, '#fff700');
-          numGrad.addColorStop(0.55, '#ff8800');
-          numGrad.addColorStop(1.0, '#e0111f');
-
-          ctx.font = 'italic 900 112px system-ui, -apple-system, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.lineJoin = 'round';
-
-          ctx.strokeStyle = '#0e0a0c';
-          ctx.lineWidth = 18;
-          ctx.strokeText('95', 0, 0);
-
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 9;
-          ctx.strokeText('95', 0, 0);
-
-          ctx.fillStyle = numGrad;
-          ctx.fillText('95', 0, 0);
-          ctx.restore();
-
-          // Classic Front Fender Mini-Sponsor Decals Stack!
-          const decals = [
-            { x: 560, y: 24, w: 48, h: 18, bg: '#ffd000', txt: 'CUP' },
-            { x: 560, y: 46, w: 48, h: 18, bg: '#1d4ed8', txt: 'K12B' },
-            { x: 560, y: 68, w: 48, h: 18, bg: '#16a34a', txt: 'GT' },
-            { x: 560, y: 90, w: 48, h: 18, bg: '#ffffff', txt: '95' },
-            { x: 614, y: 34, w: 44, h: 18, bg: '#f97316', txt: 'PRO' },
-            { x: 614, y: 56, w: 44, h: 18, bg: '#111827', txt: 'JDM' }
-          ];
-          decals.forEach((d) => {
-            ctx.fillStyle = d.bg;
-            ctx.strokeStyle = '#111';
-            ctx.lineWidth = 2;
-            ctx.fillRect(d.x, d.y, d.w, d.h);
-            ctx.strokeRect(d.x, d.y, d.w, d.h);
-            ctx.fillStyle = d.bg === '#ffffff' || d.bg === '#ffd000' ? '#111' : '#fff';
-            ctx.font = 'bold 11px system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(d.txt, d.x + d.w / 2, d.y + d.h / 2);
-          });
-
-          ctx.restore();
-        };
-
-        drawSidePanel(true);
-        drawSidePanel(false);
-      }
-
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
-      return tex;
-    }
-
-    ctx.fillStyle = (isRoof && wrapId === 'contrast_roof') ? '#0c0f15' : baseColorHex;
-    ctx.fillRect(0, 0, 1024, 1024);
+    ctx.fillStyle = baseColorHex; // Pure body color below window top line
+    ctx.fillRect(0, cutY, 16, 512 - cutY);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.needsUpdate = true;
     return tex;
-  }
-
-  loadCustomWrapPNG(dataUrl, fallbackBgColor) {
-    if (!dataUrl || !THREE) return;
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1024;
-      canvas.height = 1024;
-      const ctx = canvas.getContext('2d');
-
-      // Sample dominant non-transparent color from the PNG so any gaps between Tesla panels blend seamlessly!
-      const probe = document.createElement('canvas');
-      probe.width = 64;
-      probe.height = 64;
-      const pctx = probe.getContext('2d');
-      pctx.drawImage(img, 0, 0, 64, 64);
-      const data = pctx.getImageData(0, 0, 64, 64).data;
-      let rSum = 0, gSum = 0, bSum = 0, count = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3] > 200) {
-          rSum += data[i];
-          gSum += data[i + 1];
-          bSum += data[i + 2];
-          count++;
-        }
-      }
-      const bgFill = count > 20
-        ? `rgb(${Math.round(rSum / count)}, ${Math.round(gSum / count)}, ${Math.round(bSum / count)})`
-        : fallbackBgColor;
-
-      ctx.fillStyle = bgFill;
-      ctx.fillRect(0, 0, 1024, 1024);
-      ctx.drawImage(img, 0, 0, 1024, 1024);
-
-      if (this.bodyWrapTexture) this.bodyWrapTexture.dispose();
-      if (this.roofWrapTexture) this.roofWrapTexture.dispose();
-
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
-
-      this.bodyWrapTexture = tex;
-      this.bodyMaterial.map = tex;
-      this.bodyMaterial.color.set('#ffffff');
-      this.bodyMaterial.needsUpdate = true;
-
-      // Paint roof solid dominant color cleanly (Tesla wrap PNGs leave roof transparent for glass!)
-      this.roofMaterial.map = null;
-      this.roofMaterial.color.set(bgFill);
-      this.roofMaterial.needsUpdate = true;
-
-      if (this.studioAuraSprite) {
-        const ac = new THREE.Color(bgFill).lerp(new THREE.Color('#e6ebf5'), 0.25);
-        this.studioAuraSprite.material.color.copy(ac);
-      }
-    };
-    img.src = dataUrl;
   }
 
   updatePlateTexture(text) {
@@ -1491,20 +1183,14 @@ export class SwiftScene3D {
     if (this.bodyWrapTexture) this.bodyWrapTexture.dispose();
     if (this.roofWrapTexture) this.roofWrapTexture.dispose();
 
-    if (wrap === 'custom_png' && state.toybox.customWrapDataUrl) {
-      this.loadCustomWrapPNG(state.toybox.customWrapDataUrl, color);
-    } else if (wrap === 'mcqueen') {
-      this.bodyWrapTexture = this.createWrapTexture(color, 'mcqueen', false);
-      this.roofWrapTexture = this.createWrapTexture(color, 'mcqueen', true);
+    if (wrap === 'contrast_roof') {
+      // Pixel-exact clean black roof mask (zero diagonal mesh triangles on C-pillar or spoiler!)
+      this.bodyWrapTexture = this.createTwoToneRoofTexture(finish === 'chameleon' ? '#ffffff' : color);
       this.bodyMaterial.map = this.bodyWrapTexture;
-      this.roofMaterial.map = this.roofWrapTexture;
       this.bodyMaterial.color.set('#ffffff');
-      this.roofMaterial.color.set('#ffffff');
     } else {
       this.bodyMaterial.map = null;
-      this.roofMaterial.map = null;
       this.bodyMaterial.color.set(color);
-      this.roofMaterial.color.set(wrap === 'contrast_roof' ? '#0d1016' : color);
     }
 
     const applyFinish = (mat, isBlackRoof = false) => {
@@ -1821,18 +1507,11 @@ export class SwiftScene3D {
       this.brakeRoadGlowMesh.material.opacity = baseRoadGlow + (0.85 - baseRoadGlow) * this.brakeGlowCurrent;
     }
 
-    // 4. Animated Chameleon / Iridescent paint shimmer
-    if (
-      state.toybox.finish === 'chameleon' &&
-      this.bodyMaterial &&
-      (state.toybox.wrap === 'none' || state.toybox.wrap === 'contrast_roof')
-    ) {
+    // 4. Animated Chameleon / Iridescent paint shimmer (works cleanly with BOTH Limpio & Techo Negro!)
+    if (state.toybox.finish === 'chameleon' && this.bodyMaterial) {
       this.chameleonPhase += dt * 0.35;
       const hue = (0.58 + Math.sin(this.chameleonPhase) * 0.18 + 1) % 1;
-      this.bodyMaterial.color.setHSL(hue, 0.72, 0.44);
-      if (state.toybox.wrap !== 'contrast_roof') {
-        this.roofMaterial.color.setHSL(hue, 0.72, 0.44);
-      }
+      this.bodyMaterial.color.setHSL(hue, 0.72, state.toybox.wrap === 'contrast_roof' ? 0.62 : 0.44);
     }
 
     // 5. Smoothly slide the Swift horizontally (panel open/closed) AND vertically (clear of Trips card!)

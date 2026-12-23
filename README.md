@@ -4,7 +4,7 @@
 
 ---
 
-## Características principales (v2.3)
+## Características principales (v2.4)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
 - **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs móviles) y halo ambiental dinámico del color de tu carro.
@@ -18,8 +18,7 @@
 
 ### 2. Toybox 3D (Personalización estilo Tesla)
 - **12 colores minimalistas** en selector de bolitas + color libre HEX + 4 acabados (**Brillo**, **Mate**, **Cromo Líquido**, **Tornasol/Camaleón**).
-- **Techo y Wraps con mapeo tri-planar (capó + ambos costados sin deformación):**
-  - `Limpio`, `Techo Negro` (bitono limpio hasta el borde de ventanas y spoiler), **`⚡ Rayo 95`** (wrap deportivo estilo *Cars*), y **`📁 Subir Wrap PNG`** para probar archivos PNG de templates de Tesla Wraps directamente sobre tu Swift.
+- **Estilo de techo:** `Limpio` o `Techo Negro` (corte limpio por píxel hasta el borde superior de ventanas y spoiler).
 - **4 diseños de rines 3D reales** (`Y-Sport`, `Aero M3`, `5-Star`, `Rally Mesh`) × 4 acabados (`Plata`, `Negro`, `Bronce`, `Cromo`), con discos de freno y mordazas rojas.
 - **Interior y vidrios:** selector de interior **Blanco Tesla** / **Full Negro** y vidrios **Polarizado**, **Cristal** o **Rojo Tesla**.
 - **Placa trasera minimalista editable** (negro mate).

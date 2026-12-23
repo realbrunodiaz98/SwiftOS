@@ -19,9 +19,7 @@ export const PAINT_PRESETS = [
 
 export const WRAP_OPTIONS = [
   { id: 'none', name: 'Limpio' },
-  { id: 'contrast_roof', name: 'Techo Negro' },
-  { id: 'mcqueen', name: '⚡ Rayo 95' },
-  { id: 'custom_png', name: 'PNG Propio' }
+  { id: 'contrast_roof', name: 'Techo Negro' }
 ];
 
 export const INTERIOR_OPTIONS = [
@@ -116,7 +114,6 @@ function createDefaultPersisted() {
       color: '#c4cddb',
       finish: 'chrome', // gloss | matte | chrome | chameleon
       wrap: 'contrast_roof',
-      customWrapDataUrl: '',
       rimStyleId: 'ysport', // ysport | aero | star5 | mesh
       rimId: 'black',
       interiorId: 'white', // black | white
@@ -154,8 +151,7 @@ function loadPersisted() {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     const mergedToybox = { ...defaults.toybox, ...(parsed.toybox || {}) };
-    const validWraps = ['none', 'contrast_roof', 'mcqueen', 'custom_png'];
-    if (!validWraps.includes(mergedToybox.wrap)) {
+    if (mergedToybox.wrap !== 'none' && mergedToybox.wrap !== 'contrast_roof') {
       mergedToybox.wrap = 'contrast_roof';
     }
     return {
