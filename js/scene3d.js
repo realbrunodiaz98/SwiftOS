@@ -52,6 +52,7 @@ export class SwiftScene3D {
     this.rimStyleGroups = []; // { ysport, aero, star5, mesh, classic } per wheel
     this.tireSidewallGroups = []; // { whiteline, whitewall } per wheel
     this.comicEdgeLines = null;
+    this.comicOutlineMesh = null;
     this.flakeNormalMap = null;
     this.tailLightMaterials = [];
     this.brakeHalos = [];
@@ -729,16 +730,39 @@ export class SwiftScene3D {
     mesh.geometry = geo;
     mesh.material = this.bodyMaterial;
 
-    // Pre-build 3D Comic Ink Edges directly from the Swift's REAL 3D body creases (for "Cómic GTI" mode!)
-    const edgesGeo = new THREE.EdgesGeometry(geo, 19);
+    // Pre-build 100% REAL 3D Comic Ink Lines + Inverted-Hull Silhouette Outline (zero fake 2D lines!)
+    // Threshold 13.5° cleanly traces the real hood diagonals from windshield to grille, door seams & arches!
+    const edgesGeo = new THREE.EdgesGeometry(geo, 13.5);
     const edgesMat = new THREE.LineBasicMaterial({
-      color: 0x090a0d,
+      color: 0x07080c,
       transparent: true,
       opacity: 0.92
     });
     this.comicEdgeLines = new THREE.LineSegments(edgesGeo, edgesMat);
     this.comicEdgeLines.visible = false;
     mesh.add(this.comicEdgeLines);
+
+    // Classic Borderlands / Cel-Shaded inverted-hull ink silhouette wrapping the Swift's exact 3D contour
+    const outlineGeo = geo.clone();
+    const oPos = outlineGeo.attributes.position;
+    const oNorm = outlineGeo.attributes.normal;
+    const pushAmt = 0.011;
+    for (let i = 0; i < oPos.count; i++) {
+      oPos.setXYZ(
+        i,
+        oPos.getX(i) + oNorm.getX(i) * pushAmt,
+        oPos.getY(i) + oNorm.getY(i) * pushAmt,
+        oPos.getZ(i) + oNorm.getZ(i) * pushAmt
+      );
+    }
+    oPos.needsUpdate = true;
+    const outlineMat = new THREE.MeshBasicMaterial({
+      color: 0x07080b,
+      side: THREE.BackSide
+    });
+    this.comicOutlineMesh = new THREE.Mesh(outlineGeo, outlineMat);
+    this.comicOutlineMesh.visible = false;
+    mesh.add(this.comicOutlineMesh);
 
     // Pre-build subtle metallic pearl flake normal map for Ramone's Candy Pearl paint!
     this.flakeNormalMap = this.createPearlFlakeNormalMap();
@@ -1266,9 +1290,9 @@ export class SwiftScene3D {
   createCruisinTexture(baseColorHex) {
     // Radiator Springs "Cruisin' McQueen" (Ramone Pearl Candy Red):
     // 1. Deep metallic pearl candy red with fine golden-ruby metallic pearl flecks ("perlitas"!)
-    // 2. Pearl white cove starts FLUSH along the vertical front door seam (x = 1368 -> nz = 0.668)
-    //    so it emerges cleanly from the fender/door line without bleeding onto the front fender!
-    // 3. Delicate, thin, refined golden lightning pinstripe centered cleanly inside (matching Pixar movie still!)
+    // 2. Front edge of pearl cove curves naturally along the real Swift fender-to-door seam!
+    // 3. Entire teardrop silhouette & slender golden spear sweep subtly UPWARD (~5° wedge)
+    //    parallel to the Suzuki Swift's ascending window beltline so it flows 100% naturally!
     const canvas = document.createElement('canvas');
     canvas.width = 2048;
     canvas.height = 1024;
@@ -1277,7 +1301,7 @@ export class SwiftScene3D {
     ctx.fillStyle = baseColorHex;
     ctx.fillRect(0, 0, 2048, 1024);
 
-    // Fine metallic pearl sparkle flecks ("perlitas") subtly distributed across the candy paint!
+    // Fine metallic pearl sparkle flecks ("perlitas") across the candy paint
     for (let i = 0; i < 6500; i++) {
       const px = Math.random() * 2048;
       const py = Math.random() * 1024;
@@ -1288,24 +1312,26 @@ export class SwiftScene3D {
     }
 
     // Side Door Teardrop Cove:
-    // Starts cleanly flush at the front door vertical seam (x = 1368), tapering smoothly to rear door (x = 690)!
+    // Front edge curves smoothly matching the real Swift fender-door seam (top x=1402 -> mid x=1392 -> bottom x=1364)
+    // Entire shape rises gently toward the rear (matching the ascending Swift beltline!)
     ctx.save();
     const covePath = new Path2D();
-    const seamX = 1368; // Exact vertical seam separating front fender from front door!
-    covePath.moveTo(seamX, 578);
-    covePath.bezierCurveTo(1165, 576, 875, 614, 708, 676);
-    covePath.bezierCurveTo(682, 686, 682, 712, 708, 722);
-    covePath.bezierCurveTo(885, 782, 1165, 796, seamX, 774);
-    covePath.lineTo(seamX, 578);
+    covePath.moveTo(1400, 588); // Upper front corner tucked right on curved door seam
+    covePath.bezierCurveTo(1180, 566, 900, 578, 706, 622);  // Sweeps subtly UPWARD parallel to windows!
+    covePath.bezierCurveTo(676, 630, 676, 656, 706, 668);   // Crisp smooth rounded rear teardrop tip
+    covePath.bezierCurveTo(895, 738, 1165, 774, 1366, 774); // Sweeping lower arc rising cleanly toward tail
+    covePath.quadraticCurveTo(1396, 682, 1400, 588);        // Subtle natural curve matching real door seam!
     covePath.closePath();
 
-    const pearlGrad = ctx.createLinearGradient(690, 576, seamX, 790);
-    pearlGrad.addColorStop(0.0, '#fbf9f4');
-    pearlGrad.addColorStop(0.55, '#f2ede2');
-    pearlGrad.addColorStop(1.0, '#e5ddce');
+    // Silky Pearl White / Cream gradient
+    const pearlGrad = ctx.createLinearGradient(680, 570, 1400, 775);
+    pearlGrad.addColorStop(0.0, '#fcfaf5');
+    pearlGrad.addColorStop(0.55, '#f4efe4');
+    pearlGrad.addColorStop(1.0, '#e8dfd0');
     ctx.fillStyle = pearlGrad;
     ctx.fill(covePath);
 
+    // Refined metallic gold edge trim
     ctx.strokeStyle = '#c89624';
     ctx.lineWidth = 6.5;
     ctx.stroke(covePath);
@@ -1314,26 +1340,31 @@ export class SwiftScene3D {
     ctx.lineWidth = 2.2;
     ctx.stroke(covePath);
 
-    // Refined, sleek, slender golden lightning spear matching the Radiator Springs night scene!
-    const boltGrad = ctx.createLinearGradient(910, 680, 1295, 680);
+    // Sleek, slender golden lightning spear aligned along the exact ascending wedge axis of the cove!
+    ctx.save();
+    ctx.translate(1095, 670);
+    ctx.rotate(0.088); // ~5° upward wedge from front (+X) to rear (-X) matching the Swift beltline!
+
+    const boltGrad = ctx.createLinearGradient(-190, 0, 195, 0);
     boltGrad.addColorStop(0.0, '#b57e12');
     boltGrad.addColorStop(0.45, '#e8b62c');
     boltGrad.addColorStop(1.0, '#ffe169');
 
     ctx.fillStyle = boltGrad;
     ctx.beginPath();
-    ctx.moveTo(1292, 676);
-    ctx.lineTo(1088, 660);
-    ctx.lineTo(1102, 678);
-    ctx.lineTo(905, 684);
-    ctx.lineTo(1078, 700);
-    ctx.lineTo(1066, 682);
+    ctx.moveTo(195, 0);    // sleek forward needle tip
+    ctx.lineTo(12, -16);   // subtle upper kink
+    ctx.lineTo(24, 2);     // crisp zig
+    ctx.lineTo(-190, 6);   // slender rear needle tail
+    ctx.lineTo(-8, 22);    // subtle lower kink
+    ctx.lineTo(-20, 4);    // crisp zag
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(255, 245, 195, 0.75)';
+    ctx.strokeStyle = 'rgba(255, 245, 195, 0.78)';
     ctx.lineWidth = 2;
     ctx.stroke();
+    ctx.restore();
 
     ctx.restore();
 
@@ -1347,64 +1378,32 @@ export class SwiftScene3D {
   }
 
   createComicGTITexture(baseColorHex) {
-    // Real-life VW GTI Cel-Shaded / Comic Illustrated Wrap aesthetic:
-    // Hand-airbrushed comic shading bands + crisp bold black ink strokes along lower rocker, beltline & door seams!
+    // Pure illustrated Cel-Shaded comic gradient with ZERO fake 2D lines!
+    // All black ink lines now come 100% from the Swift's REAL 3D creases (EdgesGeometry + Inverted-Hull Silhouette)!
     const canvas = document.createElement('canvas');
-    canvas.width = 2048;
-    canvas.height = 1024;
+    canvas.width = 64;
+    canvas.height = 512;
     const ctx = canvas.getContext('2d');
 
     const base = new THREE.Color(baseColorHex);
     const hsl = { h: 0, s: 0, l: 0 };
     base.getHSL(hsl);
-    const brightHex = '#' + new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.08), Math.min(0.68, hsl.l + 0.14)).getHexString();
-    const darkHex = '#' + new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.05), Math.max(0.12, hsl.l - 0.16)).getHexString();
+    const hiHex = '#' + new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.1), Math.min(0.66, hsl.l + 0.12)).getHexString();
+    const loHex = '#' + new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.05), Math.max(0.11, hsl.l - 0.14)).getHexString();
 
-    const grad = ctx.createLinearGradient(0, 0, 0, 1024);
-    grad.addColorStop(0.0, brightHex);
-    grad.addColorStop(0.28, baseColorHex);
-    grad.addColorStop(0.56, brightHex);
-    grad.addColorStop(0.76, baseColorHex);
-    grad.addColorStop(0.92, darkHex);
-    grad.addColorStop(1.0, '#120f12');
+    // Clean comic cel-shading bands (highlight upper surfaces -> vivid midtone -> inked deep shadow near skirt)
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.0, hiHex);
+    grad.addColorStop(0.24, baseColorHex);
+    grad.addColorStop(0.55, hiHex);
+    grad.addColorStop(0.72, baseColorHex);
+    grad.addColorStop(0.88, loHex);
+    grad.addColorStop(1.0, '#141115');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 2048, 1024);
-
-    ctx.strokeStyle = '#0c0d10';
-    ctx.lineCap = 'round';
-
-    const drawInkStroke = (x1, y1, x2, y2, w) => {
-      ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.quadraticCurveTo((x1 + x2) * 0.5, (y1 + y2) * 0.5 - 3, x2, y2);
-      ctx.stroke();
-    };
-
-    drawInkStroke(180, 448, 1880, 466, 9);
-    drawInkStroke(240, 462, 1620, 476, 4);
-    drawInkStroke(580, 818, 1410, 822, 12);
-    drawInkStroke(640, 798, 1340, 804, 5);
-    drawInkStroke(1368, 468, 1368, 820, 8);
-    drawInkStroke(930, 462, 930, 818, 7);
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-    drawInkStroke(660, 488, 1280, 496, 6);
-    drawInkStroke(1490, 435, 1790, 472, 5);
-    drawInkStroke(320, 210, 1220, 210, 5);
-
-    ctx.strokeStyle = 'rgba(12, 13, 16, 0.72)';
-    ctx.lineWidth = 5;
-    for (let x = 620; x < 1350; x += 62) {
-      ctx.beginPath();
-      ctx.moveTo(x, 822);
-      ctx.lineTo(x + 26, 780);
-      ctx.stroke();
-    }
+    ctx.fillRect(0, 0, 64, 512);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.needsUpdate = true;
@@ -1479,6 +1478,9 @@ export class SwiftScene3D {
 
     if (this.comicEdgeLines) {
       this.comicEdgeLines.visible = wrap === 'comic_gti';
+    }
+    if (this.comicOutlineMesh) {
+      this.comicOutlineMesh.visible = wrap === 'comic_gti';
     }
 
     const isPearlCruisin = wrap === 'cruisin';
