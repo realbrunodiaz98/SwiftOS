@@ -1043,6 +1043,15 @@ html, body {
   grid-template-columns: repeat(4, 1fr);
 }
 
+.chip-grid.five-col {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.chip-grid.five-col .option-chip {
+  font-size: 11px;
+  padding: 0 2px;
+}
+
 .option-chip {
   height: 38px;
   border-radius: var(--radius-sm);

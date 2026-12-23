@@ -3,6 +3,7 @@ import {
   state,
   PAINT_PRESETS,
   WRAP_OPTIONS,
+  TIRE_OPTIONS,
   RIM_STYLE_OPTIONS,
   RIM_OPTIONS,
   INTERIOR_OPTIONS,
@@ -109,6 +110,7 @@ export class UIController {
       customColorHex: document.getElementById('custom-color-hex'),
       finishBtns: document.querySelectorAll('[data-finish-type]'),
       wrapOptions: document.getElementById('wrap-options'),
+      tireOptions: document.getElementById('tire-options'),
       rimStyleOptions: document.getElementById('rim-style-options'),
       rimOptions: document.getElementById('rim-options'),
       interiorOptions: document.getElementById('interior-options'),
@@ -163,6 +165,11 @@ export class UIController {
     // Wrap Options
     this.el.wrapOptions.innerHTML = WRAP_OPTIONS.map((w) => `
       <button class="option-chip" data-wrap="${w.id}">${w.name}</button>
+    `).join('');
+
+    // Tire Sidewall Options (Negras / Línea Blanca / Cara Blanca)
+    this.el.tireOptions.innerHTML = TIRE_OPTIONS.map((t) => `
+      <button class="option-chip" data-tire="${t.id}">${t.name}</button>
     `).join('');
 
     // Rim Styles (3D geometry)
@@ -350,11 +357,31 @@ export class UIController {
       });
     });
 
-    // Toybox: Roof style (Limpio / Techo Negro)
+    // Toybox: Style (Limpio / Techo Negro / Cruisin' 95!)
     this.el.wrapOptions.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-wrap]');
       if (!btn) return;
-      state.toybox.wrap = btn.dataset.wrap;
+      const chosen = btn.dataset.wrap;
+      state.toybox.wrap = chosen;
+      if (chosen === 'cruisin') {
+        // Complete Radiator Springs Cruisin' look: Candy Red + Whitewall Tires + Classic Red/Chrome Rims!
+        state.toybox.presetId = 'suzuki_red';
+        state.toybox.color = '#c61120';
+        state.toybox.finish = 'gloss';
+        state.toybox.tireId = 'whitewall';
+        state.toybox.rimStyleId = 'classic';
+        state.toybox.rimId = 'red';
+      }
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Tires (Negras / Línea Blanca / Cara Blanca)
+    this.el.tireOptions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tire]');
+      if (!btn) return;
+      state.toybox.tireId = btn.dataset.tire;
       savePersisted();
       this.scene3d.updateAppearance();
       this.renderToyboxState();
@@ -607,6 +634,9 @@ export class UIController {
     });
     this.el.wrapOptions.querySelectorAll('[data-wrap]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.wrap === state.toybox.wrap);
+    });
+    this.el.tireOptions.querySelectorAll('[data-tire]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tire === (state.toybox.tireId || 'black'));
     });
     this.el.rimStyleOptions.querySelectorAll('[data-rim-style]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.rimStyle === (state.toybox.rimStyleId || 'ysport'));

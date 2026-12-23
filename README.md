@@ -18,8 +18,9 @@
 
 ### 2. Toybox 3D (Personalización estilo Tesla)
 - **12 colores minimalistas** en selector de bolitas + color libre HEX + 4 acabados (**Brillo**, **Mate**, **Cromo Líquido**, **Tornasol/Camaleón**).
-- **Estilo de techo:** `Limpio` o `Techo Negro` (corte limpio por píxel hasta el borde superior de ventanas y spoiler).
-- **4 diseños de rines 3D reales** (`Y-Sport`, `Aero M3`, `5-Star`, `Rally Mesh`) × 4 acabados (`Plata`, `Negro`, `Bronce`, `Cromo`), con discos de freno y mordazas rojas.
+- **Estilo:** `Limpio`, `Techo Negro` (corte limpio por píxel hasta el borde superior de ventanas y spoiler) y **`Cruisin' 95`** (inspirado en el Rayo McQueen elegante de Radiator Springs, con moldura lateral perla y rayo dorado fino).
+- **Llantas:** `Negras`, `Línea Blanca` (anillo blanco delgado elegante) y `Cara Blanca` (estilo clásico *whitewall*).
+- **5 diseños de rines 3D reales** (`Y-Sport`, `Aero M3`, `5-Star`, `Mesh`, `Clásico` con copa cromada central) × 5 acabados (`Plata`, `Negro`, `Bronce`, `Cromo`, `Rojo`), con discos de freno y mordazas rojas.
 - **Interior y vidrios:** selector de interior **Blanco Tesla** / **Full Negro** y vidrios **Polarizado**, **Cristal** o **Rojo Tesla**.
 - **Placa trasera minimalista editable** (negro mate).
 

@@ -49,7 +49,8 @@ export class SwiftScene3D {
     this.glassMaterial = null;
     this.headlightGlassMat = null;
     this.rimMaterials = [];
-    this.rimStyleGroups = []; // { ysport, aero, star5, mesh } per wheel
+    this.rimStyleGroups = []; // { ysport, aero, star5, mesh, classic } per wheel
+    this.tireSidewallGroups = []; // { whiteline, whitewall } per wheel
     this.tailLightMaterials = [];
     this.brakeHalos = [];
     this.headlightGroup = null;
@@ -859,12 +860,13 @@ export class SwiftScene3D {
     innerLip.position.x = 0.088;
     rimGroup.add(innerLip);
 
-    // 4 Swappable 3D Rim Spoke Styles (instantly toggled with zero runtime lag!)
+    // 5 Swappable 3D Rim Spoke Styles (instantly toggled with zero runtime lag!)
     const styleGroups = {
       ysport: new THREE.Group(),
       aero: new THREE.Group(),
       star5: new THREE.Group(),
-      mesh: new THREE.Group()
+      mesh: new THREE.Group(),
+      classic: new THREE.Group()
     };
 
     // Style 1: Y-Sport (5 Concave Twin-Spokes)
@@ -928,8 +930,53 @@ export class SwiftScene3D {
       styleGroups.mesh.add(pivot);
     }
 
+    // Style 5: Classic Baby Moon (Deep Steelie Dish + Mirror Chrome Center Hubcap — exact Cruisin' McQueen!)
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.244, 0.244, 0.028, 36), this.rimMaterial);
+    dish.rotation.z = Math.PI / 2;
+    dish.position.x = 0.072;
+    styleGroups.classic.add(dish);
+
+    const chromeTrimMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4f8ff,
+      metalness: 1.0,
+      roughness: 0.04,
+      clearcoat: 1.0,
+      envMapIntensity: 1.8
+    });
+    const beautyRing = new THREE.Mesh(new THREE.TorusGeometry(0.236, 0.016, 12, 36), chromeTrimMat);
+    beautyRing.rotation.y = Math.PI / 2;
+    beautyRing.position.x = 0.104;
+    styleGroups.classic.add(beautyRing);
+
+    const babyMoon = new THREE.Mesh(new THREE.SphereGeometry(0.118, 24, 16), chromeTrimMat);
+    babyMoon.scale.set(0.45, 1.0, 1.0);
+    babyMoon.position.x = 0.088;
+    styleGroups.classic.add(babyMoon);
+
     Object.values(styleGroups).forEach((g) => rimGroup.add(g));
     this.rimStyleGroups.push(styleGroups);
+
+    // 3D Tire Sidewall Options (Elegante Línea Blanca & Clásica Cara Blanca — Luigi / Cruisin' style!)
+    const whitewallMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f3f7,
+      roughness: 0.52,
+      metalness: 0.04,
+      side: THREE.DoubleSide
+    });
+
+    const whiteLineMesh = new THREE.Mesh(new THREE.RingGeometry(0.292, 0.310, 48), whitewallMat);
+    whiteLineMesh.rotation.y = Math.PI / 2;
+    whiteLineMesh.position.x = 0.1325;
+    whiteLineMesh.visible = false;
+    rimGroup.add(whiteLineMesh);
+
+    const whiteWallMesh = new THREE.Mesh(new THREE.RingGeometry(0.265, 0.326, 48), whitewallMat);
+    whiteWallMesh.rotation.y = Math.PI / 2;
+    whiteWallMesh.position.x = 0.1325;
+    whiteWallMesh.visible = false;
+    rimGroup.add(whiteWallMesh);
+
+    this.tireSidewallGroups.push({ whiteline: whiteLineMesh, whitewall: whiteWallMesh });
 
     // Center hub + lug ring + chrome cap
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.072, 0.045, 20), this.rimMaterial);
@@ -1134,6 +1181,80 @@ export class SwiftScene3D {
     return tex;
   }
 
+  createCruisinTexture(baseColorHex) {
+    // Radiator Springs "Cruisin' McQueen" (Ramone Paint Job):
+    // Deep metallic base + sleek ivory/pearl 50s teardrop side cove + gold pinstripe + fine golden lightning spear!
+    // Uses the exact (U = nz rear->front, V = ny bottom->top) UV space -> 100% razor-sharp on BOTH doors,
+    // NEVER touches hood, roof, or bumpers!
+    const canvas = document.createElement('canvas');
+    canvas.width = 2048;
+    canvas.height = 1024;
+    const ctx = canvas.getContext('2d');
+
+    // Fill entire car with pure base paint (Candy Red by default, or any color you pick!)
+    ctx.fillStyle = baseColorHex;
+    ctx.fillRect(0, 0, 2048, 1024);
+
+    // Side Door Teardrop Cove: sits strictly between wheels (nz: 0.29..0.71 -> x: 594..1454)
+    // and strictly below hood/windows (ny: 0.21..0.46 -> y: 553..809)!
+    ctx.save();
+    const covePath = new Path2D();
+    covePath.moveTo(1445, 566); // Upper front curve behind front wheel arch
+    covePath.bezierCurveTo(1160, 560, 820, 610, 625, 682); // Graceful upper arc tapering back
+    covePath.bezierCurveTo(598, 692, 598, 720, 626, 732);  // Smooth rounded teardrop tail tip
+    covePath.bezierCurveTo(840, 804, 1175, 816, 1445, 782); // Sweeping lower arc forward
+    covePath.bezierCurveTo(1485, 725, 1485, 625, 1445, 566); // Rounded front edge curving around wheel arch
+    covePath.closePath();
+
+    // Pearl Ivory / Cream gradient fill (exact Cruisin' McQueen vibe!)
+    const pearlGrad = ctx.createLinearGradient(600, 560, 1460, 800);
+    pearlGrad.addColorStop(0.0, '#fbf8f0');
+    pearlGrad.addColorStop(0.55, '#f5efe1');
+    pearlGrad.addColorStop(1.0, '#eae0cc');
+    ctx.fillStyle = pearlGrad;
+    ctx.fill(covePath);
+
+    // Classic 50s Metallic Gold double pinstripe outline around the pearl cove
+    ctx.strokeStyle = '#c8921a';
+    ctx.lineWidth = 10;
+    ctx.stroke(covePath);
+
+    ctx.strokeStyle = '#f5d26b';
+    ctx.lineWidth = 3.5;
+    ctx.stroke(covePath);
+
+    // Sleek, understated golden lightning spear inside the cove (exact Ramone detail!)
+    const boltGrad = ctx.createLinearGradient(760, 680, 1340, 680);
+    boltGrad.addColorStop(0.0, '#c68a14');
+    boltGrad.addColorStop(0.45, '#f5c73d');
+    boltGrad.addColorStop(1.0, '#ffe37a');
+
+    ctx.fillStyle = boltGrad;
+    ctx.strokeStyle = '#7d5208';
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(1355, 668); // sleek forward spear tip
+    ctx.lineTo(1065, 650); // upper mid bend
+    ctx.lineTo(1088, 678); // crisp lightning zig
+    ctx.lineTo(750, 704);  // slender rear tail
+    ctx.lineTo(1038, 722); // lower mid bend
+    ctx.lineTo(1015, 694); // crisp lightning zag
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   updatePlateTexture(text) {
     if (!this.plateCanvas || !this.plateTexture) return;
     const ctx = this.plateCanvas.getContext('2d');
@@ -1186,6 +1307,11 @@ export class SwiftScene3D {
     if (wrap === 'contrast_roof') {
       // Pixel-exact clean black roof mask (zero diagonal mesh triangles on C-pillar or spoiler!)
       this.bodyWrapTexture = this.createTwoToneRoofTexture(finish === 'chameleon' ? '#ffffff' : color);
+      this.bodyMaterial.map = this.bodyWrapTexture;
+      this.bodyMaterial.color.set('#ffffff');
+    } else if (wrap === 'cruisin') {
+      // Radiator Springs Cruisin' McQueen (sleek pearl teardrop side cove + gold lightning spear!)
+      this.bodyWrapTexture = this.createCruisinTexture(finish === 'chameleon' ? '#ffffff' : color);
       this.bodyMaterial.map = this.bodyWrapTexture;
       this.bodyMaterial.color.set('#ffffff');
     } else {
@@ -1261,12 +1387,19 @@ export class SwiftScene3D {
       this.rimMaterial.needsUpdate = true;
     }
 
-    // Active 3D Rim Style (Y-Sport / Aero M3 / 5-Star / Rally Mesh)
+    // Active 3D Rim Style (Y-Sport / Aero M3 / 5-Star / Rally Mesh / Classic Baby Moon)
     const activeStyle = state.toybox.rimStyleId || 'ysport';
     for (const grp of this.rimStyleGroups) {
       Object.entries(grp).forEach(([key, node]) => {
         node.visible = key === activeStyle;
       });
+    }
+
+    // Active Tire Sidewall Style (Negras / Línea Blanca / Cara Blanca)
+    const activeTire = state.toybox.tireId || 'black';
+    for (const tg of this.tireSidewallGroups) {
+      tg.whiteline.visible = activeTire === 'whiteline';
+      tg.whitewall.visible = activeTire === 'whitewall';
     }
 
     // Interior Theme: Tesla White vs Full Black

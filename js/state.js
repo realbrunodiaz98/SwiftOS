@@ -19,7 +19,14 @@ export const PAINT_PRESETS = [
 
 export const WRAP_OPTIONS = [
   { id: 'none', name: 'Limpio' },
-  { id: 'contrast_roof', name: 'Techo Negro' }
+  { id: 'contrast_roof', name: 'Techo Negro' },
+  { id: 'cruisin', name: "Cruisin' 95" }
+];
+
+export const TIRE_OPTIONS = [
+  { id: 'black', name: 'Negras' },
+  { id: 'whiteline', name: 'Línea Blanca' },
+  { id: 'whitewall', name: 'Cara Blanca' }
 ];
 
 export const INTERIOR_OPTIONS = [
@@ -37,14 +44,16 @@ export const RIM_STYLE_OPTIONS = [
   { id: 'ysport', name: 'Y-Sport' },
   { id: 'aero', name: 'Aero M3' },
   { id: 'star5', name: '5-Star' },
-  { id: 'mesh', name: 'Rally Mesh' }
+  { id: 'mesh', name: 'Mesh' },
+  { id: 'classic', name: 'Clásico' }
 ];
 
 export const RIM_OPTIONS = [
   { id: 'silver', name: 'Plata', color: '#d4dce8', metalness: 0.88, roughness: 0.18 },
   { id: 'black', name: 'Negro', color: '#1e222b', metalness: 0.72, roughness: 0.24 },
   { id: 'bronze', name: 'Bronce', color: '#a87d48', metalness: 0.85, roughness: 0.22 },
-  { id: 'chrome', name: 'Cromo', color: '#f0f5ff', metalness: 1.0, roughness: 0.05 }
+  { id: 'chrome', name: 'Cromo', color: '#f0f5ff', metalness: 1.0, roughness: 0.05 },
+  { id: 'red', name: 'Rojo', color: '#b51422', metalness: 0.72, roughness: 0.20 }
 ];
 
 // Default K12B (2015 Suzuki Swift 1.2) Preventive Maintenance Schedule
@@ -114,8 +123,9 @@ function createDefaultPersisted() {
       color: '#c4cddb',
       finish: 'chrome', // gloss | matte | chrome | chameleon
       wrap: 'contrast_roof',
-      rimStyleId: 'ysport', // ysport | aero | star5 | mesh
+      rimStyleId: 'ysport', // ysport | aero | star5 | mesh | classic
       rimId: 'black',
+      tireId: 'black', // black | whiteline | whitewall
       interiorId: 'white', // black | white
       glassId: 'tinted', // tinted | clear | red
       headlightsOn: true,
@@ -151,7 +161,7 @@ function loadPersisted() {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     const mergedToybox = { ...defaults.toybox, ...(parsed.toybox || {}) };
-    if (mergedToybox.wrap !== 'none' && mergedToybox.wrap !== 'contrast_roof') {
+    if (!['none', 'contrast_roof', 'cruisin'].includes(mergedToybox.wrap)) {
       mergedToybox.wrap = 'contrast_roof';
     }
     return {
