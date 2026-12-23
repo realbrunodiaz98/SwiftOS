@@ -718,7 +718,9 @@ export class SwiftScene3D {
     const vWorld = new THREE.Vector3();
     const nWorld = new THREE.Vector3();
 
-    const roofYThreshold = carBox.min.y + carSize.y * 0.84;
+    // Paint ENTIRE upper greenhouse roof + upper door frames + rear spoiler cleanly down to window top!
+    // (Removing the avgNy > 0.45 check eliminates the unpainted colored strip above doors & spoiler!)
+    const roofYThreshold = carBox.min.y + carSize.y * 0.802;
     const bodyPos = [];
     const bodyNorm = [];
     const bodyUv = [];
@@ -728,14 +730,11 @@ export class SwiftScene3D {
 
     for (let i = 0; i < count; i += 3) {
       let avgY = 0;
-      let avgNy = 0;
       const triUvs = [];
 
       for (let k = 0; k < 3; k++) {
         vWorld.fromBufferAttribute(pos, i + k).applyMatrix4(matWorld);
-        nWorld.fromBufferAttribute(norm, i + k).applyMatrix3(normalMatrix).normalize();
         avgY += vWorld.y;
-        avgNy += nWorld.y;
 
         const u = (vWorld.x - carBox.min.x) / Math.max(0.01, carSize.x);
         const v = (vWorld.z - carBox.min.z) / Math.max(0.01, carSize.z);
@@ -743,9 +742,8 @@ export class SwiftScene3D {
       }
 
       avgY /= 3;
-      avgNy /= 3;
 
-      const isRoofTri = avgY > roofYThreshold && avgNy > 0.45;
+      const isRoofTri = avgY > roofYThreshold;
       const targetPos = isRoofTri ? roofPos : bodyPos;
       const targetNorm = isRoofTri ? roofNorm : bodyNorm;
       const targetUv = isRoofTri ? roofUv : bodyUv;
@@ -1016,10 +1014,10 @@ export class SwiftScene3D {
     const zHead = carBox.max.z - carSize.z * 0.085;
     const xHead = carSize.x * 0.305;
 
-    // Centered EXACTLY inside the real round fog-lamp cavity (shifted outward & upward from zoom ref!)
-    const yFog = carBox.min.y + carSize.y * 0.242;
-    const zFog = carBox.max.z - carSize.z * 0.068;
-    const xFog = carSize.x * 0.322;
+    // Millimeter-aligned inside the round fog-lamp ring (adjusted inward, slightly down & forward from zoom ref!)
+    const yFog = carBox.min.y + carSize.y * 0.236;
+    const zFog = carBox.max.z - carSize.z * 0.056;
+    const xFog = carSize.x * 0.312;
 
     const fogBulbMat = new THREE.MeshBasicMaterial({ color: 0xf4f9ff, toneMapped: false });
 
@@ -1040,10 +1038,10 @@ export class SwiftScene3D {
       halo.scale.set(0.52, 0.35, 1);
       this.headlightGroup.add(halo);
 
-      // Glowing round LED fog lamp lens seated dead-center inside each fog circle!
-      const fogBulb = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), fogBulbMat);
-      fogBulb.scale.set(1.0, 1.0, 0.42);
-      fogBulb.position.set(side * xFog, yFog, zFog + 0.014);
+      // Glowing round LED fog lamp lens seated dead-center inside each fog circle without clipping bezel!
+      const fogBulb = new THREE.Mesh(new THREE.SphereGeometry(0.041, 14, 14), fogBulbMat);
+      fogBulb.scale.set(1.0, 1.0, 0.36);
+      fogBulb.position.set(side * xFog, yFog, zFog + 0.016);
       this.headlightGroup.add(fogBulb);
 
       const fogHalo = new THREE.Sprite(
@@ -1051,14 +1049,14 @@ export class SwiftScene3D {
           map: fogGlowTex,
           color: 0xeef6ff,
           transparent: true,
-          opacity: 0.74,
+          opacity: 0.70,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
           toneMapped: false
         })
       );
       fogHalo.position.set(side * xFog, yFog, zFog + 0.045);
-      fogHalo.scale.set(0.28, 0.24, 1);
+      fogHalo.scale.set(0.25, 0.22, 1);
       this.headlightGroup.add(fogHalo);
     });
 
@@ -1687,21 +1685,34 @@ export class SwiftScene3D {
       this.carGroup.rotation.x += (targetPitch - this.carGroup.rotation.x) * Math.min(1, dt * 8);
     }
 
-    // 3. Dynamic Brake Lights (Real GLB taillights + LED Halos + Road Glow)
+    // 4. Dual-Intensity Real Automotive Taillights & Brake Lights:
+    //    - LEDs OFF & no brake -> completely off (0.0)
+    //    - LEDs ON & no brake  -> Level 1 running taillights (warm ruby glow, 3rd brake stays off!)
+    //    - Braking             -> Level 2 intense brake flare + 3rd high brake LED + red floor reflection!
+    const ledsOn = state.toybox.headlightsOn !== false;
     const targetBrake = isBraking ? 1.0 : 0.0;
     this.brakeGlowCurrent += (targetBrake - this.brakeGlowCurrent) * Math.min(1, dt * 16);
 
+    const runningTail = ledsOn ? 0.52 : 0.0;
+    const finalTailEmissive = runningTail + (2.75 - runningTail) * this.brakeGlowCurrent;
     for (const mat of this.tailLightMaterials) {
-      mat.emissiveIntensity = 0.08 + this.brakeGlowCurrent * 2.55;
+      mat.emissiveIntensity = finalTailEmissive;
     }
-    for (const h of this.brakeHalos) {
-      h.sprite.material.opacity = h.baseOp + (h.maxOp - h.baseOp) * this.brakeGlowCurrent;
+
+    for (let i = 0; i < this.brakeHalos.length; i++) {
+      const h = this.brakeHalos[i];
+      const isThirdBrake = i === this.brakeHalos.length - 1;
+      const baseOp = isThirdBrake ? 0.0 : (ledsOn ? 0.34 : 0.0);
+      h.sprite.material.opacity = baseOp + (h.maxOp - baseOp) * this.brakeGlowCurrent;
     }
+
+    const baseRoadLight = ledsOn ? 0.65 : 0.0;
     if (this.brakeRoadLight) {
-      this.brakeRoadLight.intensity = this.brakeGlowCurrent * 4.2;
+      this.brakeRoadLight.intensity = baseRoadLight + (4.2 - baseRoadLight) * this.brakeGlowCurrent;
     }
+    const baseRoadGlow = ledsOn ? 0.22 : 0.0;
     if (this.brakeRoadGlowMesh) {
-      this.brakeRoadGlowMesh.material.opacity = this.brakeGlowCurrent * 0.85;
+      this.brakeRoadGlowMesh.material.opacity = baseRoadGlow + (0.85 - baseRoadGlow) * this.brakeGlowCurrent;
     }
 
     // 4. Animated Chameleon / Iridescent paint shimmer

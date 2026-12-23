@@ -1,4 +1,4 @@
-const CACHE_NAME = 'swiftos-v2.1.0';
+const CACHE_NAME = 'swiftos-v2.2.0';
 
 const LOCAL_ASSETS = [
   './',
