@@ -312,13 +312,163 @@ html, body {
   position: absolute;
   left: 24px;
   right: calc(38% + 28px);
-  bottom: 18px;
+  bottom: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   pointer-events: none;
-  z-index: 10;
+  z-index: 12;
   transition: right 0.35s ease;
+}
+
+.panel-collapsed .stage-hud-bottom {
+  right: 24px;
+}
+
+/* Tesla-Style Secondary Trips & Fuel Card (bottom floating bar!) */
+.trip-card {
+  position: absolute;
+  left: 24px;
+  bottom: 60px;
+  width: min(560px, calc(60% - 42px));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: rgba(24, 27, 35, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  cursor: pointer;
+  z-index: 12;
+  transition: left 0.35s ease, transform 0.35s ease, width 0.35s ease, background 0.2s ease;
+}
+
+.trip-card:hover {
+  background: rgba(30, 34, 44, 0.82);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.panel-collapsed .trip-card {
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(620px, calc(100% - 48px));
+}
+
+.trip-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.trip-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trip-val-main {
+  font-size: 14px;
+  font-weight: 500;
+  color: #dce3f0;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.trip-val-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-val-edit {
+  font-size: 11px;
+  color: #60a5fa;
+  font-weight: 600;
+}
+
+/* Trip / Fuel Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 9, 13, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  padding: 20px;
+}
+
+.trip-modal {
+  width: min(440px, 100%);
+  background: #141720;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-header h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-input-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.full-input {
+  width: 100%;
+  font-family: var(--font-mono);
+}
+
+.modal-inline-action {
+  display: flex;
+  gap: 8px;
+}
+
+.modal-reset-row {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.modal-reset-row .subtle-btn {
+  flex: 1;
 }
 
 .camera-hint {
@@ -353,7 +503,7 @@ html, body {
   background: rgba(30, 38, 54, 0.85);
 }
 
-#btn-toggle-lights.active {
+#btn-toggle-lights.active, #btn-toggle-trips.active {
   border-color: rgba(147, 197, 253, 0.55);
   color: #e0f2fe;
   background: rgba(59, 130, 246, 0.22);
@@ -399,7 +549,7 @@ html, body {
   max-width: 360px;
 }
 
-/* RIGHT: Floating Glass Panel (GPU-friendly — no heavy 26px blur over WebGL!) */
+/* RIGHT: Floating Glass Panel (Slides smoothly out when collapsed so Swift centers!) */
 .side-pane {
   position: absolute;
   top: 56px;
@@ -417,7 +567,15 @@ html, body {
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   overflow: hidden;
   z-index: 15;
-  transition: width 0.3s ease, background 0.3s ease;
+  transform: translateX(0);
+  opacity: 1;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, width 0.3s ease;
+}
+
+.panel-collapsed .side-pane {
+  transform: translateX(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
 }
 
 .mode-driving .side-pane {

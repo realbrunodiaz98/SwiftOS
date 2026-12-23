@@ -30,6 +30,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ui.renderLive();
     } else if (topic === 'live') {
       ui.renderLive();
+    } else if (topic === 'trips') {
+      ui.renderTrips();
     } else if (topic === 'obd') {
       ui.renderLive();
       ui.renderHealthAndMaintenance();

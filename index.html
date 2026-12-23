@@ -49,6 +49,9 @@
           <span class="chip-icon">▶</span>
           <span id="sim-chip-text">DEMO</span>
         </button>
+        <button id="btn-toggle-panel" class="status-chip chip-action" title="Mostrar u ocultar menú lateral">
+          <span id="panel-toggle-text">Ocultar Menú</span>
+        </button>
         <button id="btn-fullscreen" class="status-chip chip-icon-only" title="Pantalla Completa">
           ⛶
         </button>
@@ -79,10 +82,37 @@
           FRENANDO
         </div>
 
+        <!-- Tesla-style Secondary Trips & Fuel Floating Card (tappable to edit Odo / Fuel!) -->
+        <div id="trip-card" class="trip-card" title="Toca para registrar gasolina, odómetro o reiniciar viajes">
+          <div class="trip-col">
+            <div class="trip-title">Viaje Actual</div>
+            <div id="trip-cur-km" class="trip-val-main">0.0 km</div>
+            <div id="trip-cur-time" class="trip-val-sub">0 min</div>
+          </div>
+          <div class="trip-col">
+            <div class="trip-title">Desde Gasolina</div>
+            <div id="trip-fuel-km" class="trip-val-main">0.0 km</div>
+            <div id="trip-fuel-eff" class="trip-val-sub">48.5 km/gal</div>
+          </div>
+          <div class="trip-col">
+            <div class="trip-title">Viaje B</div>
+            <div id="trip-b-km" class="trip-val-main">0.0 km</div>
+            <div id="trip-fuel-gal" class="trip-val-sub">Últ: 7.2 gal</div>
+          </div>
+          <div class="trip-col">
+            <div class="trip-title">Odómetro</div>
+            <div id="trip-odo-km" class="trip-val-main">115,200 km</div>
+            <div class="trip-val-edit">✎ Ajustar</div>
+          </div>
+        </div>
+
         <!-- Bottom-left hint / camera controls -->
         <div class="stage-hud-bottom">
           <span id="camera-hint" class="camera-hint">Arrastra para rotar 360° tu Swift</span>
           <div class="stage-quick-btns">
+            <button id="btn-toggle-trips" class="ghost-btn active" title="Mostrar/Ocultar tarjeta de viajes">
+              ▤ Viajes
+            </button>
             <button id="btn-toggle-lights" class="ghost-btn active" title="Encender/Apagar silvines LED">
               ☀ LED
             </button>
@@ -422,6 +452,47 @@
         </div>
       </aside>
     </main>
+  </div>
+
+  <!-- Trip / Fuel / Odometer Quick Editor Modal -->
+  <div id="trip-modal-backdrop" class="modal-backdrop hidden">
+    <div class="trip-modal">
+      <div class="modal-header">
+        <div>
+          <h3>Viajes, Gasolina y Odómetro</h3>
+          <span class="tab-sub">Se estima automático por GPS y puedes ajustarlo cuando quieras</span>
+        </div>
+        <button id="btn-close-trip-modal" class="ghost-btn">✕</button>
+      </div>
+
+      <div class="modal-section">
+        <label class="group-label">REGISTRAR TANQUEADA DE GASOLINA</label>
+        <div class="modal-input-row">
+          <div class="modal-field">
+            <span>Odómetro actual (km)</span>
+            <input id="modal-fuel-odo" type="number" step="1" class="text-input full-input">
+          </div>
+          <div class="modal-field">
+            <span>Galones echados</span>
+            <input id="modal-fuel-gal" type="number" step="0.01" min="0.1" placeholder="7.5" class="text-input full-input">
+          </div>
+        </div>
+        <button id="btn-save-fuel" class="primary-btn full-w">Guardar Tanqueada y Calcular km/gal</button>
+      </div>
+
+      <div class="modal-section">
+        <label class="group-label">AJUSTE RÁPIDO DE ODÓMETRO (SI GPS VARIÓ)</label>
+        <div class="modal-inline-action">
+          <input id="modal-odo-adjust" type="number" step="1" class="text-input full-input">
+          <button id="btn-save-odo" class="subtle-btn">Actualizar km</button>
+        </div>
+      </div>
+
+      <div class="modal-section modal-reset-row">
+        <button id="btn-reset-current-drive" class="subtle-btn">↺ Reiniciar Viaje Actual</button>
+        <button id="btn-reset-trip-b" class="subtle-btn">↺ Reiniciar Viaje B</button>
+      </div>
+    </div>
   </div>
 
   <!-- Toast notification -->

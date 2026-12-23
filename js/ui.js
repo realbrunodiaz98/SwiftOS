@@ -8,6 +8,8 @@ import {
   savePersisted,
   notify,
   computeK12BHealth,
+  logFuelUp,
+  resetTrip,
   exportBackupJson,
   importBackupJson
 } from './state.js';
@@ -41,6 +43,8 @@ export class UIController {
       gpsChipText: document.getElementById('gps-chip-text'),
       btnSimToggle: document.getElementById('btn-sim-toggle'),
       simChipText: document.getElementById('sim-chip-text'),
+      btnTogglePanel: document.getElementById('btn-toggle-panel'),
+      panelToggleText: document.getElementById('panel-toggle-text'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
 
       hudSpeedBlock: document.getElementById('hud-speed-block'),
@@ -49,9 +53,29 @@ export class UIController {
       hudGearVal: document.getElementById('hud-gear-val'),
       brakePill: document.getElementById('brake-pill'),
       cameraHint: document.getElementById('camera-hint'),
+      btnToggleTrips: document.getElementById('btn-toggle-trips'),
       btnToggleLights: document.getElementById('btn-toggle-lights'),
       btnHoldBrake: document.getElementById('btn-hold-brake'),
       btnResetCam: document.getElementById('btn-reset-cam'),
+
+      tripCard: document.getElementById('trip-card'),
+      tripCurKm: document.getElementById('trip-cur-km'),
+      tripCurTime: document.getElementById('trip-cur-time'),
+      tripFuelKm: document.getElementById('trip-fuel-km'),
+      tripFuelEff: document.getElementById('trip-fuel-eff'),
+      tripBKm: document.getElementById('trip-b-km'),
+      tripFuelGal: document.getElementById('trip-fuel-gal'),
+      tripOdoKm: document.getElementById('trip-odo-km'),
+
+      tripModalBackdrop: document.getElementById('trip-modal-backdrop'),
+      btnCloseTripModal: document.getElementById('btn-close-trip-modal'),
+      modalFuelOdo: document.getElementById('modal-fuel-odo'),
+      modalFuelGal: document.getElementById('modal-fuel-gal'),
+      btnSaveFuel: document.getElementById('btn-save-fuel'),
+      modalOdoAdjust: document.getElementById('modal-odo-adjust'),
+      btnSaveOdo: document.getElementById('btn-save-odo'),
+      btnResetCurrentDrive: document.getElementById('btn-reset-current-drive'),
+      btnResetTripB: document.getElementById('btn-reset-trip-b'),
 
       viewDriving: document.getElementById('view-driving'),
       viewStudio: document.getElementById('view-studio'),
@@ -157,12 +181,76 @@ export class UIController {
       });
     });
 
-    // Top bar OBD chip -> jump to Health tab
+    // Top bar OBD chip -> open panel & jump to Health tab
     this.el.btnObdStatus.addEventListener('click', () => {
+      state.ui.panelCollapsed = false;
       state.live.menuUnlockedWhileDriving = true;
       state.ui.activeTab = 'health';
       this.renderMode();
       this.renderTabs();
+    });
+
+    // Collapse / Expand side panel (centers the Swift on stage!)
+    this.el.btnTogglePanel.addEventListener('click', () => {
+      state.ui.panelCollapsed = !state.ui.panelCollapsed;
+      this.renderMode();
+    });
+
+    // Toggle Tesla Trips secondary card visibility
+    this.el.btnToggleTrips.addEventListener('click', () => {
+      state.trips.showCard = !state.trips.showCard;
+      savePersisted();
+      this.renderTrips();
+    });
+
+    // Open / Close Trips & Fuel editor modal
+    const openTripModal = () => {
+      const odoRounded = Math.round(state.maintenance.odometerKm || 0);
+      this.el.modalFuelOdo.value = odoRounded;
+      this.el.modalOdoAdjust.value = odoRounded;
+      this.el.modalFuelGal.value = state.trips.lastFuelGallons || '';
+      this.el.tripModalBackdrop.classList.remove('hidden');
+    };
+    const closeTripModal = () => {
+      this.el.tripModalBackdrop.classList.add('hidden');
+    };
+    this.el.tripCard.addEventListener('click', openTripModal);
+    this.el.btnCloseTripModal.addEventListener('click', closeTripModal);
+    this.el.tripModalBackdrop.addEventListener('click', (e) => {
+      if (e.target === this.el.tripModalBackdrop) closeTripModal();
+    });
+
+    this.el.btnSaveFuel.addEventListener('click', () => {
+      const ok = logFuelUp(this.el.modalFuelOdo.value, this.el.modalFuelGal.value);
+      if (!ok) {
+        this.showToast('Ingresa odómetro y galones válidos');
+        return;
+      }
+      closeTripModal();
+      this.showToast(`Tanqueada guardada · ${state.trips.lastFuelKmPerGal} km/gal`);
+    });
+
+    this.el.btnSaveOdo.addEventListener('click', () => {
+      const val = parseFloat(this.el.modalOdoAdjust.value);
+      if (Number.isNaN(val) || val < 0) {
+        this.showToast('Odómetro inválido');
+        return;
+      }
+      state.maintenance.odometerKm = Math.round(val);
+      savePersisted();
+      notify('all');
+      closeTripModal();
+      this.showToast(`Odómetro ajustado a ${state.maintenance.odometerKm.toLocaleString()} km`);
+    });
+
+    this.el.btnResetCurrentDrive.addEventListener('click', () => {
+      resetTrip('current');
+      this.showToast('Viaje Actual reiniciado a 0.0 km');
+    });
+
+    this.el.btnResetTripB.addEventListener('click', () => {
+      resetTrip('b');
+      this.showToast('Viaje B reiniciado a 0.0 km');
     });
 
     // Simulation toggles
@@ -317,6 +405,7 @@ export class UIController {
       if (!Number.isNaN(val) && val >= 0) {
         state.maintenance.odometerKm = val;
         savePersisted();
+        this.renderTrips();
         this.renderHealthAndMaintenance();
         this.showToast(`Odómetro actualizado: ${val.toLocaleString()} km`);
       }
@@ -415,8 +504,33 @@ export class UIController {
     this.renderTabs();
     this.renderToyboxState();
     this.renderLive();
+    this.renderTrips();
     this.renderHealthAndMaintenance();
     this.renderSystem();
+  }
+
+  renderTrips() {
+    const t = state.trips;
+    const show = t.showCard !== false;
+    this.el.tripCard.classList.toggle('hidden', !show);
+    this.el.btnToggleTrips.classList.toggle('active', show);
+
+    const curKm = (t.currentDriveKm || 0).toFixed(1);
+    const totalMin = Math.floor((t.currentDriveSec || 0) / 60);
+    const hrs = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    const timeStr = hrs > 0 ? `${hrs}:${String(mins).padStart(2, '0')} hr` : `${mins} min`;
+
+    const odo = state.maintenance.odometerKm || 0;
+    const sinceFuelKm = Math.max(0, odo - (t.lastFuelOdoKm ?? odo));
+
+    this.el.tripCurKm.textContent = `${curKm} km`;
+    this.el.tripCurTime.textContent = timeStr;
+    this.el.tripFuelKm.textContent = `${sinceFuelKm.toFixed(1)} km`;
+    this.el.tripFuelEff.textContent = t.lastFuelKmPerGal ? `${t.lastFuelKmPerGal} km/gal` : '-- km/gal';
+    this.el.tripBKm.textContent = `${(t.tripBKm || 0).toFixed(1)} km`;
+    this.el.tripFuelGal.textContent = t.lastFuelGallons ? `Últ: ${t.lastFuelGallons} gal` : 'Sin tanqueada';
+    this.el.tripOdoKm.textContent = `${Math.round(odo).toLocaleString('es-GT')} km`;
   }
 
   renderTabs() {
@@ -427,9 +541,14 @@ export class UIController {
   renderMode() {
     const driving = state.live.driving;
     const simplify = driving && state.settings.autoSimplify && !state.live.menuUnlockedWhileDriving;
+    const collapsed = !!state.ui.panelCollapsed;
 
     this.el.app.classList.toggle('mode-driving', driving);
     this.el.app.classList.toggle('mode-stopped', !driving);
+    this.el.app.classList.toggle('panel-collapsed', collapsed);
+
+    this.el.btnTogglePanel.classList.toggle('chip-sim', collapsed);
+    this.el.panelToggleText.textContent = collapsed ? '☰ Menú' : 'Ocultar Menú';
 
     this.el.drivePill.className = `state-pill ${driving ? 'state-driving' : 'state-stopped'}`;
     this.el.driveLabel.textContent = driving ? 'EN MARCHA' : 'DETENIDO';
@@ -438,7 +557,7 @@ export class UIController {
     this.el.viewStudio.classList.toggle('hidden', simplify);
 
     this.el.cameraHint.textContent = driving
-      ? 'Vista de conducción 3/4 · Stops activos por sensor'
+      ? 'Vista de ruta centrada · Stops activos por sensor'
       : 'Arrastra para rotar 360° tu Swift';
   }
 

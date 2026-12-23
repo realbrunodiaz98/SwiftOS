@@ -1,6 +1,17 @@
 // SwiftOS Tablet Sensors (GPS, Accelerometer Braking & Slope %, Wake Lock) + Driving Simulator
-import { state, notify, savePersisted } from './state.js';
+import { state, notify, savePersisted, addDrivenDistanceKm } from './state.js';
 import { estimateK12BGear } from './obd.js';
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 export class SensorController {
   constructor() {
@@ -20,6 +31,9 @@ export class SensorController {
     this.stoppedSince = null;
     this.lastGpsSpeed = 0;
     this.lastGpsTime = 0;
+    this.lastGpsLat = null;
+    this.lastGpsLon = null;
+    this.lastPersistTime = 0;
     this.brakeHoldUntil = 0;
   }
 
@@ -80,6 +94,24 @@ export class SensorController {
             this.brakeHoldUntil = now + 750;
           }
         }
+        // Accumulate real trip & odometer distance cleanly when moving (ignores GPS jitter when stopped)
+        if (this.lastGpsLat !== null && this.lastGpsLon !== null && this.lastGpsTime > 0 && speedKmh >= 4) {
+          const dtSec = Math.max(0, (now - this.lastGpsTime) / 1000);
+          if (dtSec > 0 && dtSec < 15) {
+            const distKm = haversineKm(this.lastGpsLat, this.lastGpsLon, coords.latitude, coords.longitude);
+            // Sanity cap (< 65 m/s) to reject GPS teleport glitches
+            if (distKm > 0.002 && distKm < dtSec * 0.065) {
+              addDrivenDistanceKm(distKm, dtSec, true);
+              if (now - this.lastPersistTime > 8000) {
+                savePersisted();
+                this.lastPersistTime = now;
+              }
+              notify('trips');
+            }
+          }
+        }
+        this.lastGpsLat = coords.latitude;
+        this.lastGpsLon = coords.longitude;
         this.lastGpsSpeed = speedKmh;
         this.lastGpsTime = now;
 
@@ -265,6 +297,11 @@ export class SensorController {
       const distStepM = (speed / 3.6) * 0.2;
       const newAlt = Math.max(1450, Math.min(2150, prevAlt + distStepM * (slope / 100)));
 
+      // In DEMO mode, advance Current Drive & Trip B live (without corrupting real odometer!)
+      if (distStepM > 0.1) {
+        addDrivenDistanceKm(distStepM / 1000, 0.2, false);
+      }
+
       state.live.speedKmh = Math.round(speed);
       state.live.altitudeM = Math.round(newAlt);
       state.live.slopePct = Number(slope.toFixed(1));
@@ -307,6 +344,7 @@ export class SensorController {
 
       notify('live');
       notify('obd');
+      notify('trips');
     }, 200);
 
     notify('all');

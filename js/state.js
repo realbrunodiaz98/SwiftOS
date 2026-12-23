@@ -120,6 +120,15 @@ function createDefaultPersisted() {
     maintenance: {
       odometerKm: 115200,
       items: DEFAULT_MAINTENANCE
+    },
+    trips: {
+      currentDriveKm: 0,
+      currentDriveSec: 0,
+      tripBKm: 0,
+      lastFuelOdoKm: 114950,
+      lastFuelGallons: 7.2,
+      lastFuelKmPerGal: 48.5,
+      showCard: true
     }
   };
 }
@@ -138,7 +147,8 @@ function loadPersisted() {
         items: Array.isArray(parsed.maintenance?.items) && parsed.maintenance.items.length
           ? parsed.maintenance.items
           : defaults.maintenance.items
-      }
+      },
+      trips: { ...defaults.trips, ...(parsed.trips || {}) }
     };
   } catch {
     return defaults;
@@ -181,7 +191,9 @@ export const state = {
     lastError: ''
   },
   ui: {
-    activeTab: 'toybox' // toybox | health | system
+    activeTab: 'toybox', // toybox | health | system
+    panelCollapsed: false,
+    tripModalOpen: false
   }
 };
 
@@ -207,7 +219,8 @@ export function savePersisted() {
     const payload = {
       toybox: state.toybox,
       settings: state.settings,
-      maintenance: state.maintenance
+      maintenance: state.maintenance,
+      trips: state.trips
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch (e) {
@@ -215,15 +228,58 @@ export function savePersisted() {
   }
 }
 
+export function addDrivenDistanceKm(deltaKm, deltaSec = 0, persistOdometer = true) {
+  if (!deltaKm || deltaKm <= 0) return;
+  state.trips.currentDriveKm = Number(((state.trips.currentDriveKm || 0) + deltaKm).toFixed(3));
+  state.trips.tripBKm = Number(((state.trips.tripBKm || 0) + deltaKm).toFixed(3));
+  if (deltaSec > 0) {
+    state.trips.currentDriveSec = (state.trips.currentDriveSec || 0) + deltaSec;
+  }
+  if (persistOdometer) {
+    state.maintenance.odometerKm = Number(((state.maintenance.odometerKm || 0) + deltaKm).toFixed(2));
+  }
+}
+
+export function logFuelUp(odometerKm, gallons) {
+  const odo = Number(odometerKm);
+  const gal = Number(gallons);
+  if (Number.isNaN(odo) || odo < 0 || Number.isNaN(gal) || gal <= 0) return false;
+
+  const prevFuelOdo = state.trips.lastFuelOdoKm ?? odo;
+  const distSincePrev = odo - prevFuelOdo;
+  if (distSincePrev > 5 && distSincePrev < 1200) {
+    state.trips.lastFuelKmPerGal = Number((distSincePrev / gal).toFixed(1));
+  }
+
+  state.maintenance.odometerKm = odo;
+  state.trips.lastFuelOdoKm = odo;
+  state.trips.lastFuelGallons = Number(gal.toFixed(2));
+  savePersisted();
+  notify('all');
+  return true;
+}
+
+export function resetTrip(which) {
+  if (which === 'current') {
+    state.trips.currentDriveKm = 0;
+    state.trips.currentDriveSec = 0;
+  } else if (which === 'b') {
+    state.trips.tripBKm = 0;
+  }
+  savePersisted();
+  notify('trips');
+}
+
 export function exportBackupJson() {
   return JSON.stringify(
     {
       app: 'SwiftOS',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       toybox: state.toybox,
       settings: state.settings,
-      maintenance: state.maintenance
+      maintenance: state.maintenance,
+      trips: state.trips
     },
     null,
     2
@@ -235,6 +291,7 @@ export function importBackupJson(jsonText) {
   if (!parsed || typeof parsed !== 'object') throw new Error('Archivo inválido');
   if (parsed.toybox) Object.assign(state.toybox, parsed.toybox);
   if (parsed.settings) Object.assign(state.settings, parsed.settings);
+  if (parsed.trips) Object.assign(state.trips, parsed.trips);
   if (parsed.maintenance) {
     if (typeof parsed.maintenance.odometerKm === 'number') {
       state.maintenance.odometerKm = parsed.maintenance.odometerKm;

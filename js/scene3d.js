@@ -12,14 +12,16 @@ export class SwiftScene3D {
     this.disposed = false;
 
     // Camera orbit angles (radians)
-    // Default Parked view: Low hero Front-Left 3/4 at car height (exact Tesla v12 showcase angle!)
-    this.targetAzimuth = -2.36;
-    this.targetPolar = 1.43;
+    // Default Parked view: Driver-side (LEFT) Front 3/4 slightly from above (exact Model 3 photos!)
+    this.targetAzimuth = 2.32;
+    this.targetPolar = 1.18;
     this.targetDist = 5.95;
 
     this.azimuth = this.targetAzimuth;
     this.polar = this.targetPolar;
     this.dist = this.targetDist;
+    this.viewShiftRatio = 0.16;
+    this.lastAppliedShiftX = null;
 
     this.isDragging = false;
     this.lastPointerX = 0;
@@ -955,54 +957,52 @@ export class SwiftScene3D {
       this.headlightGroup.add(fogHalo);
     });
 
-    // Organic soft feathered headlight light pool on floor ahead of Swift
-    // Uses a centered radial ellipse that reaches 0% alpha WELL before the canvas edges -> ZERO rectangular cuts!
+    // Tesla-style wide semicircular front headlight fan on the floor (matches real Model 3 night photos!)
+    // Carefully feathered to 0% alpha well inside canvas bounds -> ZERO rectangular edges!
     const poolCanvas = document.createElement('canvas');
     poolCanvas.width = 512;
     poolCanvas.height = 512;
     const pctx = poolCanvas.getContext('2d');
     pctx.clearRect(0, 0, 512, 512);
 
-    // Draw two overlapping soft circular light pools completely contained inside [0..512]
-    const drawSoftBeam = (cx, cy, rx, ry, peakAlpha) => {
-      pctx.save();
-      pctx.translate(cx, cy);
-      pctx.scale(1, ry / rx);
-      const g = pctx.createRadialGradient(0, 0, 4, 0, 0, rx);
-      g.addColorStop(0.0, `rgba(225, 238, 255, ${peakAlpha})`);
-      g.addColorStop(0.35, `rgba(195, 218, 250, ${peakAlpha * 0.45})`);
-      g.addColorStop(0.70, `rgba(165, 195, 235, ${peakAlpha * 0.10})`);
-      g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-      pctx.fillStyle = g;
-      pctx.beginPath();
-      pctx.arc(0, 0, rx, 0, Math.PI * 2);
-      pctx.fill();
-      pctx.restore();
-    };
-
-    drawSoftBeam(186, 256, 130, 215, 0.24);
-    drawSoftBeam(326, 256, 130, 215, 0.24);
+    // Semicircular fan emanating forward (+Z = bottom of 2D canvas after -90° X rotation!)
+    pctx.save();
+    pctx.translate(256, 135);
+    pctx.scale(1.18, 0.85);
+    const fan = pctx.createRadialGradient(0, 0, 14, 0, 28, 195);
+    fan.addColorStop(0.0, 'rgba(245, 250, 255, 0.62)');
+    fan.addColorStop(0.28, 'rgba(225, 238, 255, 0.34)');
+    fan.addColorStop(0.58, 'rgba(195, 215, 245, 0.11)');
+    fan.addColorStop(0.85, 'rgba(170, 195, 230, 0.02)');
+    fan.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    pctx.fillStyle = fan;
+    pctx.beginPath();
+    pctx.arc(0, 0, 200, Math.PI * 0.04, Math.PI * 0.96);
+    pctx.lineTo(0, 0);
+    pctx.closePath();
+    pctx.fill();
+    pctx.restore();
 
     const poolTex = new THREE.CanvasTexture(poolCanvas);
     poolTex.colorSpace = THREE.SRGBColorSpace;
     const poolMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, 5.8),
+      new THREE.PlaneGeometry(5.6, 5.2),
       new THREE.MeshBasicMaterial({
         map: poolTex,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.92,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         toneMapped: false
       })
     );
     poolMesh.rotation.x = -Math.PI / 2;
-    poolMesh.position.set(0, 0.007, carBox.max.z + 2.35);
+    poolMesh.position.set(0, 0.007, carBox.max.z + 1.05);
     poolMesh.renderOrder = 2;
     this.headlightGroup.add(poolMesh);
 
     // Subtle real front light so the glossy floor reflects the headlights organically
-    this.frontBeamLight = new THREE.PointLight(0xdcecff, 1.4, 5.5, 2);
+    this.frontBeamLight = new THREE.PointLight(0xdcecff, 1.35, 5.5, 2);
     this.frontBeamLight.position.set(0, 0.55, carBox.max.z + 0.75);
     this.headlightGroup.add(this.frontBeamLight);
   }
@@ -1324,13 +1324,13 @@ export class SwiftScene3D {
 
   resetCamera() {
     if (state.live.driving) {
-      this.targetAzimuth = 0.68;  // ~40° rear-LEFT (driver side!) matching user reference!
-      this.targetPolar = 1.22;    // slightly elevated
-      this.targetDist = 7.35;     // slightly further back
+      this.targetAzimuth = 0.0;   // Centered straight behind (exact Model 3 highway view!)
+      this.targetPolar = 0.94;    // High clean perspective
+      this.targetDist = 9.0;      // Compact Swift rolling straight down lane
     } else {
-      this.targetAzimuth = -2.36;
-      this.targetPolar = 1.43;
-      this.targetDist = 5.95;
+      this.targetAzimuth = 2.32;  // Driver-side (LEFT) Front 3/4 slightly elevated
+      this.targetPolar = 1.18;
+      this.targetDist = state.ui.panelCollapsed ? 5.65 : 5.95;
     }
     this.velAzimuth = 0;
     this.velPolar = 0;
@@ -1410,13 +1410,24 @@ export class SwiftScene3D {
 
   applyCameraFrameOffset(w, h) {
     if (!this.camera) return;
-    // Frame the Swift naturally centered in the open left space beside the floating glass panel!
     if (w > 820) {
-      const shiftX = Math.round(w * 0.16);
-      this.camera.setViewOffset(w, h, shiftX, 0, w, h);
+      const shiftX = Math.round(w * this.viewShiftRatio);
+      if (shiftX !== this.lastAppliedShiftX) {
+        this.lastAppliedShiftX = shiftX;
+        if (shiftX === 0) {
+          this.camera.clearViewOffset();
+        } else {
+          this.camera.setViewOffset(w, h, shiftX, 0, w, h);
+        }
+      }
     } else {
-      const shiftY = Math.round(h * 0.18);
-      this.camera.setViewOffset(w, h, 0, shiftY, w, h);
+      const shiftY = state.ui.panelCollapsed ? 0 : Math.round(h * 0.16);
+      if (shiftY === 0) {
+        this.camera.clearViewOffset();
+      } else {
+        this.camera.setViewOffset(w, h, 0, shiftY, w, h);
+      }
+      this.lastAppliedShiftX = null;
     }
   }
 
@@ -1425,6 +1436,7 @@ export class SwiftScene3D {
     const w = this.container.clientWidth || 1280;
     const h = this.container.clientHeight || 720;
     this.camera.aspect = w / h;
+    this.lastAppliedShiftX = null;
     this.applyCameraFrameOffset(w, h);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -1503,23 +1515,32 @@ export class SwiftScene3D {
       }
     }
 
-    // 5. Camera Choreography: Low Hero Front 3/4 when STOPPED ↔ Rear-LEFT ~40° elevated when DRIVING
+    // 5. Smoothly slide the Swift to dead-center when right panel is collapsed, or left when open!
+    const targetShift = state.ui.panelCollapsed ? 0.0 : isDriving ? 0.135 : 0.16;
+    if (Math.abs(targetShift - this.viewShiftRatio) > 0.0005) {
+      this.viewShiftRatio += (targetShift - this.viewShiftRatio) * Math.min(1, dt * 7.5);
+      const w = this.container.clientWidth || 1280;
+      const h = this.container.clientHeight || 720;
+      this.applyCameraFrameOffset(w, h);
+    }
+
+    // 6. Camera Choreography: Driver-side Front 3/4 when STOPPED ↔ Straight Centered High Chase when DRIVING
     if (isDriving) {
-      const chaseAzimuth = 0.68;  // Positive azimuth = Driver (LEFT) rear side!
-      const chasePolar = 1.22;    // Slightly from above
-      const chaseDist = 7.35 + Math.min(0.45, speedMs * 0.014);
+      const chaseAzimuth = 0.0;   // Dead-centered straight behind (Model 3 highway visualization!)
+      const chasePolar = 0.94;    // Elevated & clear road view ahead
+      const chaseDist = 9.0 + Math.min(0.6, speedMs * 0.015);
       let diff = ((chaseAzimuth - this.azimuth + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (diff < -Math.PI) diff += Math.PI * 2;
-      this.azimuth += diff * Math.min(1, dt * 3.2);
-      this.polar += (chasePolar - this.polar) * Math.min(1, dt * 3.2);
-      this.dist += (chaseDist - this.dist) * Math.min(1, dt * 3.2);
+      this.azimuth += diff * Math.min(1, dt * 3.4);
+      this.polar += (chasePolar - this.polar) * Math.min(1, dt * 3.4);
+      this.dist += (chaseDist - this.dist) * Math.min(1, dt * 3.4);
       this.targetAzimuth = this.azimuth;
       this.targetPolar = this.polar;
       this.targetDist = this.dist;
     } else {
       if (!this.isDragging) {
         this.targetAzimuth += this.velAzimuth;
-        this.targetPolar = Math.max(0.65, Math.min(1.48, this.targetPolar + this.velPolar));
+        this.targetPolar = Math.max(0.62, Math.min(1.48, this.targetPolar + this.velPolar));
         this.velAzimuth *= 0.92;
         this.velPolar *= 0.92;
       }
@@ -1528,13 +1549,13 @@ export class SwiftScene3D {
       this.dist += (this.targetDist - this.dist) * Math.min(1, dt * 10);
     }
 
-    const lookTargetZ = isDriving ? 0.65 : 0.0;
-    const lookTargetY = isDriving ? 0.72 : 0.64;
+    const lookTargetZ = isDriving ? 1.55 : 0.0;
+    const lookTargetY = isDriving ? 0.55 : 0.68;
 
     const sinP = Math.sin(this.polar);
     const camX = Math.sin(this.azimuth) * sinP * this.dist;
     const camY = Math.cos(this.polar) * this.dist + lookTargetY;
-    const camZ = -Math.cos(this.azimuth) * sinP * this.dist + (isDriving ? -0.25 : 0);
+    const camZ = -Math.cos(this.azimuth) * sinP * this.dist + (isDriving ? -0.2 : 0);
 
     this.camera.position.set(camX, Math.max(0.32, camY), camZ);
     this.camera.lookAt(0, lookTargetY, lookTargetZ);
