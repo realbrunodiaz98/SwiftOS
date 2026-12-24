@@ -358,17 +358,17 @@ export class SwiftScene3D {
     });
     this.laneFadeMaterials.push({ mat: laneLineMat, maxOpacity: 0.65 });
 
-    // Clean minimalist single lane: ONLY two crisp continuous white lines (no dashed overlays!)
-    const laneGeo = new THREE.PlaneGeometry(0.055, 52);
+    // Clean minimalist single lane: two long continuous white lines extending far ahead!
+    const laneGeo = new THREE.PlaneGeometry(0.055, 76);
     const leftLane = new THREE.Mesh(laneGeo, laneLineMat);
     leftLane.rotation.x = -Math.PI / 2;
-    leftLane.position.set(-1.85, 0.016, 2.0);
+    leftLane.position.set(-1.85, 0.016, 14.0);
     leftLane.renderOrder = 4;
     this.laneGroup.add(leftLane);
 
     const rightLane = new THREE.Mesh(laneGeo, laneLineMat);
     rightLane.rotation.x = -Math.PI / 2;
-    rightLane.position.set(1.85, 0.016, 2.0);
+    rightLane.position.set(1.85, 0.016, 14.0);
     rightLane.renderOrder = 4;
     this.laneGroup.add(rightLane);
 
@@ -389,8 +389,8 @@ export class SwiftScene3D {
 
     const studGeo = new THREE.PlaneGeometry(0.18, 0.52);
     this.roadReflectors = [];
-    for (let i = 0; i < 7; i++) {
-      const z = -10 + i * 7.2;
+    for (let i = 0; i < 8; i++) {
+      const z = -10 + i * 7.6;
       [-2.25, 2.25].forEach((xPos) => {
         const mat = new THREE.MeshBasicMaterial({
           map: reflTex,
@@ -1658,8 +1658,8 @@ export class SwiftScene3D {
     const dScale = this.getTabletDistScale();
     if (state.live.driving) {
       this.targetAzimuth = 0.0;
-      this.targetPolar = 0.94;
-      this.targetDist = 11.2 * dScale;
+      this.targetPolar = 1.19;    // Lower horizon angle -> sees much more road ahead of the Swift!
+      this.targetDist = 12.6 * dScale;
     } else {
       this.targetAzimuth = 2.32;
       this.targetPolar = 1.18;
@@ -1814,7 +1814,7 @@ export class SwiftScene3D {
       for (const stud of this.roadReflectors) {
         stud.position.z -= moveZ;
         if (stud.position.z < -10) {
-          stud.position.z += 50.4;
+          stud.position.z += 60.8;
         }
       }
     }
@@ -1824,12 +1824,11 @@ export class SwiftScene3D {
       const ledsBoost = state.toybox.headlightsOn !== false ? 1.0 : 0.55;
       for (const stud of this.roadReflectors) {
         const z = stud.position.z;
-        // Smooth fade in far ahead (+36 -> +14), crisp near headlights (+1..+9), fade out behind (-2 -> -9)
         let distFactor = 0;
-        if (z > -9 && z < 36) {
+        if (z > -9 && z < 48) {
           if (z < 0) distFactor = (z + 9) / 9;
-          else if (z < 9) distFactor = 1.0;
-          else distFactor = Math.max(0, 1 - (z - 9) / 27);
+          else if (z < 12) distFactor = 1.0;
+          else distFactor = Math.max(0, 1 - (z - 12) / 36);
         }
         stud.material.opacity = this.laneOpacityCurrent * distFactor * 0.72 * ledsBoost;
       }
@@ -1894,12 +1893,12 @@ export class SwiftScene3D {
       this.applyCameraFrameOffset(w, h);
     }
 
-    // 6. Camera Choreography: Driver-side Front 3/4 when STOPPED ↔ Straight Centered High Chase when DRIVING
+    // 6. Camera Choreography: Driver-side Front 3/4 when STOPPED ↔ Lower & Further Straight Chase when DRIVING
     if (isDriving) {
       const dScale = this.getTabletDistScale();
       const chaseAzimuth = 0.0;
-      const chasePolar = 0.94;
-      const chaseDist = (11.2 + Math.min(0.6, speedMs * 0.015)) * dScale;
+      const chasePolar = 1.19;    // Lower angle -> much more road field visible ahead!
+      const chaseDist = (12.6 + Math.min(0.8, speedMs * 0.018)) * dScale;
       let diff = ((chaseAzimuth - this.azimuth + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (diff < -Math.PI) diff += Math.PI * 2;
       this.azimuth += diff * Math.min(1, dt * 3.4);
@@ -1920,8 +1919,8 @@ export class SwiftScene3D {
       this.dist += (this.targetDist - this.dist) * Math.min(1, dt * 10);
     }
 
-    const lookTargetZ = isDriving ? 1.55 : 0.0;
-    const lookTargetY = isDriving ? 0.55 : 0.68;
+    const lookTargetZ = isDriving ? 3.2 : 0.0;
+    const lookTargetY = isDriving ? 0.82 : 0.68;
 
     const sinP = Math.sin(this.polar);
     const camX = Math.sin(this.azimuth) * sinP * this.dist;

@@ -29,7 +29,6 @@
           <span class="state-dot"></span>
           <span id="drive-state-label">DETENIDO</span>
         </div>
-        <span class="model-tag">SWIFT 1.2 K12B</span>
       </div>
 
       <div class="top-center">
@@ -48,9 +47,6 @@
         <button id="btn-sim-toggle" class="status-chip chip-action" title="Activar/Desactivar Simulador">
           <span class="chip-icon">▶</span>
           <span id="sim-chip-text">DEMO</span>
-        </button>
-        <button id="btn-toggle-panel" class="status-chip chip-action" title="Mostrar u ocultar menú lateral">
-          <span id="panel-toggle-text">Ocultar Menú</span>
         </button>
         <button id="btn-fullscreen" class="status-chip chip-icon-only" title="Pantalla Completa">
           ⛶
@@ -106,9 +102,14 @@
           </div>
         </div>
 
-        <!-- Bottom-left hint / camera controls -->
+        <!-- Bottom ergonomic pilot controls (large touch targets close to driver!) -->
         <div class="stage-hud-bottom">
-          <span id="camera-hint" class="camera-hint">Arrastra para rotar 360° tu Swift</span>
+          <div class="stage-left-controls">
+            <button id="btn-toggle-panel" class="ghost-btn ghost-primary" title="Mostrar u ocultar menú lateral">
+              <span id="panel-toggle-text">✕ Menú</span>
+            </button>
+            <span id="camera-hint" class="camera-hint">Arrastra para rotar 360°</span>
+          </div>
           <div class="stage-quick-btns">
             <button id="btn-toggle-trips" class="ghost-btn active" title="Mostrar/Ocultar tarjeta de viajes">
               ▤ Viajes
@@ -400,7 +401,7 @@
               <div class="toggle-row">
                 <div>
                   <div class="obd-title">Auto-simplificar al rodar</div>
-                  <div class="obd-sub">Pasa a vista limpia al superar 10 km/h y vuelve al menú al detenerte</div>
+                  <div class="obd-sub">Pasa a vista limpia al empezar a rodar y vuelve al menú tras 45 s detenido</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="toggle-autosimplify" checked>

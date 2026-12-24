@@ -614,8 +614,8 @@ export class UIController {
     this.el.app.classList.toggle('mode-stopped', !driving);
     this.el.app.classList.toggle('panel-collapsed', collapsed);
 
-    this.el.btnTogglePanel.classList.toggle('chip-sim', collapsed);
-    this.el.panelToggleText.textContent = collapsed ? '☰ Menú' : 'Ocultar Menú';
+    this.el.btnTogglePanel.classList.toggle('active', collapsed);
+    this.el.panelToggleText.textContent = collapsed ? '☰ Menú' : '✕ Menú';
 
     this.el.drivePill.className = `state-pill ${driving ? 'state-driving' : 'state-stopped'}`;
     this.el.driveLabel.textContent = driving ? 'EN MARCHA' : 'DETENIDO';

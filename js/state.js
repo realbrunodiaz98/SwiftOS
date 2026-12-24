@@ -137,7 +137,8 @@ function createDefaultPersisted() {
       autoSimplify: true,
       brakeSensitivity: 3, // 1 (low) to 5 (high)
       pitchOffsetDeg: 0,
-      accelLonOffset: 0
+      accelLonOffset: 0,
+      mountCalibrated: false
     },
     maintenance: {
       odometerKm: 115200,
@@ -146,6 +147,8 @@ function createDefaultPersisted() {
     trips: {
       currentDriveKm: 0,
       currentDriveSec: 0,
+      currentDriveStartTs: null,
+      lastMovementTs: null,
       tripBKm: 0,
       lastFuelOdoKm: 114950,
       lastFuelGallons: 7.2,
@@ -289,11 +292,31 @@ export function resetTrip(which) {
   if (which === 'current') {
     state.trips.currentDriveKm = 0;
     state.trips.currentDriveSec = 0;
+    state.trips.currentDriveStartTs = null;
   } else if (which === 'b') {
     state.trips.tripBKm = 0;
   }
   savePersisted();
   notify('trips');
+}
+
+export function autoCheckNewDrive(nowMs = Date.now()) {
+  // Automatically start a fresh "Viaje Actual" if parked for > 15 minutes (just like Tesla Current Drive!)
+  const NEW_DRIVE_GAP_MS = 15 * 60 * 1000;
+  const lastMove = state.trips.lastMovementTs;
+  let startedNew = false;
+
+  if (lastMove && (nowMs - lastMove) > NEW_DRIVE_GAP_MS && (state.trips.currentDriveKm > 0.15 || state.trips.currentDriveSec > 60)) {
+    state.trips.currentDriveKm = 0;
+    state.trips.currentDriveSec = 0;
+    state.trips.currentDriveStartTs = nowMs;
+    startedNew = true;
+  } else if (!state.trips.currentDriveStartTs) {
+    state.trips.currentDriveStartTs = nowMs;
+  }
+
+  state.trips.lastMovementTs = nowMs;
+  return startedNew;
 }
 
 export function exportBackupJson() {

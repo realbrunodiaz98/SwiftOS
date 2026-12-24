@@ -32,6 +32,9 @@ document.addEventListener('DOMContentLoaded', () => {
       ui.renderLive();
     } else if (topic === 'trips') {
       ui.renderTrips();
+    } else if (topic === 'new_trip') {
+      ui.renderTrips();
+      ui.showToast('Nuevo viaje detectado automáticamente');
     } else if (topic === 'obd') {
       ui.renderLive();
       ui.renderHealthAndMaintenance();
