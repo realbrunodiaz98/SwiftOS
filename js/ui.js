@@ -36,8 +36,6 @@ export class UIController {
   cacheDom() {
     this.el = {
       app: document.getElementById('app'),
-      drivePill: document.getElementById('drive-state-pill'),
-      driveLabel: document.getElementById('drive-state-label'),
       clock: document.getElementById('clock-display'),
       obdDot: document.getElementById('obd-dot'),
       obdChipText: document.getElementById('obd-chip-text'),
@@ -54,7 +52,6 @@ export class UIController {
       hudSpeedVal: document.getElementById('hud-speed-val'),
       hudGearBadge: document.getElementById('hud-gear-badge'),
       hudGearVal: document.getElementById('hud-gear-val'),
-      brakePill: document.getElementById('brake-pill'),
       btnToggleTrips: document.getElementById('btn-toggle-trips'),
       btnToggleLights: document.getElementById('btn-toggle-lights'),
       btnHoldBrake: document.getElementById('btn-hold-brake'),
@@ -616,9 +613,6 @@ export class UIController {
     this.el.btnTogglePanel.classList.toggle('active', collapsed);
     this.el.panelToggleText.textContent = collapsed ? '☰ Menú' : '✕ Menú';
 
-    this.el.drivePill.className = `state-pill ${driving ? 'state-driving' : 'state-stopped'}`;
-    this.el.driveLabel.textContent = driving ? 'EN MARCHA' : 'DETENIDO';
-
     this.el.viewDriving.classList.toggle('hidden', !simplify);
     this.el.viewStudio.classList.toggle('hidden', simplify);
   }
@@ -668,9 +662,6 @@ export class UIController {
     // Gear badge (only when OBD/Sim provides real RPM/speed)
     this.el.hudGearBadge.classList.toggle('hidden', !obdActive);
     this.el.hudGearVal.textContent = state.obd.gear || 'N';
-
-    // Brake indicator
-    this.el.brakePill.classList.toggle('hidden', !(braking || manualBrakeTest));
 
     // GPS & Sim top chips
     this.el.gpsDot.className = `chip-dot ${gpsActive ? 'on' : ''}`;

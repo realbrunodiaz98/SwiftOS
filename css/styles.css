@@ -231,7 +231,7 @@ html, body {
 
 .stage-hud-top {
   position: absolute;
-  top: 60px;
+  top: 24px;
   left: 24px;
   display: flex;
   flex-direction: column;
