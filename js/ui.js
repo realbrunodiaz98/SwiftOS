@@ -55,7 +55,6 @@ export class UIController {
       hudGearBadge: document.getElementById('hud-gear-badge'),
       hudGearVal: document.getElementById('hud-gear-val'),
       brakePill: document.getElementById('brake-pill'),
-      cameraHint: document.getElementById('camera-hint'),
       btnToggleTrips: document.getElementById('btn-toggle-trips'),
       btnToggleLights: document.getElementById('btn-toggle-lights'),
       btnHoldBrake: document.getElementById('btn-hold-brake'),
@@ -622,10 +621,6 @@ export class UIController {
 
     this.el.viewDriving.classList.toggle('hidden', !simplify);
     this.el.viewStudio.classList.toggle('hidden', simplify);
-
-    this.el.cameraHint.textContent = driving
-      ? 'Vista de ruta centrada · Stops activos por sensor'
-      : 'Arrastra para rotar 360° tu Swift';
   }
 
   renderToyboxState() {

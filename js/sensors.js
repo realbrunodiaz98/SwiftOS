@@ -24,6 +24,8 @@ export class SensorController {
     this.rawPitchDeg = 0;
     this.autoZeroPitchDeg = null;
     this.hasGravitySensor = false;
+    this.hasLinearAccel = false;
+    this.baselineGz = null;
     this.rawAccelLonG = 0;
     this.smoothSlopePct = 0;
     this.smoothGpsSlopePct = 0;
@@ -35,6 +37,8 @@ export class SensorController {
     this.stoppedSince = null;
     this.lastGpsSpeed = 0;
     this.lastGpsTime = 0;
+    this.gpsAccelerating = false;
+    this.wasRollingBeforeStop = false;
 
     // Dedicated distance anchor (never drops slow traffic crawl steps!)
     this.anchorLat = null;
@@ -213,15 +217,30 @@ export class SensorController {
           }
         }
 
-        // Secondary GPS deceleration fallback for brake lights when riding smoothly
-        if (this.lastGpsTime > 0 && now - this.lastGpsTime < 2500) {
+        // GPS deceleration & traffic-stop brake detection (works reliably even on tablets without gyroscope!)
+        const sens = state.settings.brakeSensitivity || 3; // 1 (strict) .. 5 (very sensitive)
+        const gpsDecelThreshold = 0.13 - sens * 0.015; // sens=3 -> 0.085g (~3 km/h drop in 1s)
+
+        if (this.lastGpsTime > 0 && now - this.lastGpsTime < 3000) {
           const dtSec = (now - this.lastGpsTime) / 1000;
-          const dvMs = (speedKmh - this.lastGpsSpeed) / 3.6;
-          const gpsDecelG = dvMs / (9.81 * Math.max(0.25, dtSec));
-          if (gpsDecelG < -0.14 && speedKmh > 5) {
-            this.brakeHoldUntil = now + 750;
+          const dvKmh = speedKmh - this.lastGpsSpeed;
+          const gpsDecelG = (dvKmh / 3.6) / (9.81 * Math.max(0.25, dtSec));
+
+          this.gpsAccelerating = dvKmh > 2.0;
+
+          if (gpsDecelG < -gpsDecelThreshold && this.lastGpsSpeed >= 4) {
+            this.brakeHoldUntil = Math.max(this.brakeHoldUntil, now + 1300);
           }
         }
+
+        if (speedKmh >= 4) {
+          this.wasRollingBeforeStop = true;
+        }
+        // Clear brake hold immediately once accelerating cleanly away from a stop
+        if (speedKmh >= 3 && this.gpsAccelerating) {
+          this.brakeHoldUntil = 0;
+        }
+
         this.lastGpsSpeed = speedKmh;
         this.lastGpsTime = now;
 
@@ -233,6 +252,7 @@ export class SensorController {
         }
 
         this.updateDrivingState(speedKmh, now);
+        this.refreshBrakeState(now);
         notify('live');
       },
       (err) => {
@@ -291,32 +311,39 @@ export class SensorController {
         }
       }
 
-      // 2) Linear Acceleration Braking Detection -> 3D Swift Stops!
-      const acc = e.acceleration; // linear acceleration without gravity
-      if (!acc) return;
+      // 2) Braking Detection -> 3D Swift Stops!
+      // Works on tablets WITH linear acceleration AND tablets WITHOUT gyroscope (high-pass filter on gravity Z!)
+      const acc = e.acceleration;
+      const hasRealLinear = acc && (Math.abs(acc.x || 0) > 0.001 || Math.abs(acc.y || 0) > 0.001 || Math.abs(acc.z || 0) > 0.001);
+      if (hasRealLinear) this.hasLinearAccel = true;
 
-      // For a tablet mounted facing the driver in landscape, Z-axis points out of screen (longitudinal to car)
-      const lonMs2 = acc.z ?? 0;
-      const lonG = lonMs2 / 9.81;
-      this.rawAccelLonG = lonG;
-
-      const calibratedG = lonG - (state.settings.accelLonOffset || 0);
-      this.smoothAccelG = this.smoothAccelG * 0.72 + calibratedG * 0.28;
-      state.live.accelLonG = this.smoothAccelG;
-
-      // Sensitivity 1 (strict: 0.22g) -> 5 (sensitive: 0.08g)
-      const thresholdG = 0.255 - (state.settings.brakeSensitivity || 3) * 0.035;
-      const now = performance.now();
-
-      // Trigger brake lights when decelerating while actually moving
-      if (state.live.speedKmh >= 4 && this.smoothAccelG > thresholdG) {
-        this.brakeHoldUntil = now + 550;
+      let lonG = null;
+      if (this.hasLinearAccel && acc && acc.z !== null) {
+        lonG = (acc.z || 0) / 9.81;
+      } else if (ag && ag.z !== null) {
+        // High-pass filter separates fast braking impulse from slow gravity/hill tilt!
+        const gz = ag.z || 0;
+        if (this.baselineGz === null) this.baselineGz = gz;
+        this.baselineGz = this.baselineGz * 0.95 + gz * 0.05;
+        lonG = (gz - this.baselineGz) / 9.81;
       }
 
-      const brakingNow = now < this.brakeHoldUntil;
-      if (brakingNow !== state.live.braking) {
-        state.live.braking = brakingNow;
-        notify('live');
+      if (lonG !== null) {
+        this.rawAccelLonG = lonG;
+        const calibratedG = this.hasLinearAccel ? lonG - (state.settings.accelLonOffset || 0) : lonG;
+        this.smoothAccelG = this.smoothAccelG * 0.65 + calibratedG * 0.35;
+        state.live.accelLonG = this.smoothAccelG;
+
+        // Sensitivity 1 (strict: 0.16g) -> 3 (normal: 0.10g) -> 5 (very sensitive: 0.055g)
+        const thresholdG = 0.185 - (state.settings.brakeSensitivity || 3) * 0.026;
+        const now = performance.now();
+
+        // Trigger brake lights when decelerating while rolling (suppressed if GPS confirms we are accelerating)
+        if (state.live.speedKmh >= 3 && !this.gpsAccelerating && this.smoothAccelG > thresholdG) {
+          this.brakeHoldUntil = Math.max(this.brakeHoldUntil, now + 1150);
+        }
+
+        this.refreshBrakeState(now);
       }
     });
 
@@ -348,11 +375,22 @@ export class SensorController {
     });
   }
 
+  refreshBrakeState(now) {
+    // Stops stay lit during active deceleration OR while held at a traffic light / stop in EN MARCHA!
+    const heldAtTrafficLight = state.live.driving && this.wasRollingBeforeStop && state.live.speedKmh < 2;
+    const brakingNow = now < this.brakeHoldUntil || heldAtTrafficLight;
+    if (brakingNow !== state.live.braking) {
+      state.live.braking = brakingNow;
+      notify('live');
+    }
+  }
+
   calibrateMount() {
     state.settings.pitchOffsetDeg = this.rawPitchDeg;
     state.settings.accelLonOffset = this.rawAccelLonG;
     state.settings.mountCalibrated = true;
     this.autoZeroPitchDeg = this.rawPitchDeg;
+    this.baselineGz = null;
     this.smoothSlopePct = 0;
     this.smoothAccelG = 0;
     state.live.pitchDeg = 0;
@@ -378,6 +416,7 @@ export class SensorController {
       // Traffic-friendly grace window: stay in EN MARCHA during traffic/red lights (return to DETENIDO after 45s stopped)
       if (state.live.driving && now - this.stoppedSince >= 45000) {
         state.live.driving = false;
+        this.wasRollingBeforeStop = false;
         state.live.menuUnlockedWhileDriving = false;
         notify('mode');
       }
