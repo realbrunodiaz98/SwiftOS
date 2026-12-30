@@ -31,14 +31,26 @@ export const TIRE_OPTIONS = [
 ];
 
 export const INTERIOR_OPTIONS = [
-  { id: 'black', name: 'Full Negro' },
-  { id: 'white', name: 'Blanco Tesla' }
+  { id: 'black', name: 'Negro', color: '#1a1e26', seatColor: '#14171e', roughness: 0.64 },
+  { id: 'white', name: 'Blanco', color: '#f1f4fa', seatColor: '#eceff6', roughness: 0.54 },
+  { id: 'tan', name: 'Camel', color: '#b87338', seatColor: '#b06a32', roughness: 0.54 },
+  { id: 'red', name: 'Rojo', color: '#b51727', seatColor: '#a81523', roughness: 0.56 },
+  { id: 'navy', name: 'Azul', color: '#21427a', seatColor: '#1b386b', roughness: 0.58 },
+  { id: 'cream', name: 'Crema', color: '#dfd2bc', seatColor: '#ddd0ba', roughness: 0.56 }
 ];
 
 export const GLASS_OPTIONS = [
-  { id: 'tinted', name: 'Polarizado' },
   { id: 'clear', name: 'Cristal' },
-  { id: 'red', name: 'Rojo Tesla' }
+  { id: 'tinted', name: 'Polarizado' }
+];
+
+export const GLASS_TINT_OPTIONS = [
+  { id: 'dark', name: 'Negro', swatch: '#181c26', color: '#0a0f18', opacity: 0.78 },
+  { id: 'red', name: 'Rojo', swatch: '#c81e30', color: '#7a121d', opacity: 0.72 },
+  { id: 'blue', name: 'Azul', swatch: '#2563eb', color: '#113478', opacity: 0.72 },
+  { id: 'green', name: 'Verde', swatch: '#0d9488', color: '#0c4a46', opacity: 0.72 },
+  { id: 'purple', name: 'Morado', swatch: '#9333ea', color: '#4a1675', opacity: 0.72 },
+  { id: 'gold', name: 'Ámbar', swatch: '#d97706', color: '#6b3e08', opacity: 0.70 }
 ];
 
 export const RIM_STYLE_OPTIONS = [
@@ -127,8 +139,9 @@ function createDefaultPersisted() {
       rimStyleId: 'ysport', // ysport | aero | star5 | mesh | classic
       rimId: 'black',
       tireId: 'black', // black | whiteline | whitewall
-      interiorId: 'white', // black | white
-      glassId: 'tinted', // tinted | clear | red
+      interiorId: 'white', // black | white | tan | red | navy | cream
+      glassId: 'tinted', // clear | tinted
+      glassTintId: 'dark', // dark | red | blue | green | purple | gold
       headlightsOn: true,
       plate: 'P-SWIFT'
     },
@@ -171,6 +184,11 @@ function loadPersisted() {
     const mergedToybox = { ...defaults.toybox, ...(parsed.toybox || {}) };
     if (!['none', 'contrast_roof', 'cruisin', 'comic_gti'].includes(mergedToybox.wrap)) {
       mergedToybox.wrap = 'contrast_roof';
+    }
+    // Migrate legacy glassId === 'red' cleanly to Polarizado + Rojo
+    if (mergedToybox.glassId === 'red') {
+      mergedToybox.glassId = 'tinted';
+      mergedToybox.glassTintId = 'red';
     }
     return {
       toybox: mergedToybox,

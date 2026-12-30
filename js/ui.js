@@ -8,6 +8,7 @@ import {
   RIM_OPTIONS,
   INTERIOR_OPTIONS,
   GLASS_OPTIONS,
+  GLASS_TINT_OPTIONS,
   savePersisted,
   notify,
   computeK12BHealth,
@@ -112,6 +113,7 @@ export class UIController {
       rimOptions: document.getElementById('rim-options'),
       interiorOptions: document.getElementById('interior-options'),
       glassOptions: document.getElementById('glass-options'),
+      glassTintOptions: document.getElementById('glass-tint-options'),
       plateInput: document.getElementById('plate-input'),
 
       healthOverallBadge: document.getElementById('health-overall-badge'),
@@ -192,14 +194,23 @@ export class UIController {
       `;
     }).join('');
 
-    // Interior Options (Full Negro / Blanco Tesla)
+    // Interior Color Dots (6 upholstery tones inline beside INTERIOR!)
     this.el.interiorOptions.innerHTML = INTERIOR_OPTIONS.map((opt) => `
-      <button class="option-chip" data-interior="${opt.id}">${opt.name}</button>
+      <button class="rim-dot" data-interior="${opt.id}" title="Interior: ${opt.name}" aria-label="${opt.name}">
+        <span class="rim-dot-core" style="background:${opt.color}"></span>
+      </button>
     `).join('');
 
-    // Glass Tint Options (Polarizado / Cristal / Rojo Tesla)
+    // Glass Mode Chips (Cristal | Polarizado)
     this.el.glassOptions.innerHTML = GLASS_OPTIONS.map((g) => `
       <button class="option-chip" data-glass="${g.id}">${g.name}</button>
+    `).join('');
+
+    // Glass Tint Color Dots (6 tint shades inline beside VIDRIOS!)
+    this.el.glassTintOptions.innerHTML = GLASS_TINT_OPTIONS.map((t) => `
+      <button class="rim-dot" data-glass-tint="${t.id}" title="Polarizado: ${t.name}" aria-label="${t.name}">
+        <span class="rim-dot-core" style="background:${t.swatch}"></span>
+      </button>
     `).join('');
   }
 
@@ -483,7 +494,7 @@ export class UIController {
       this.renderToyboxState();
     });
 
-    // Toybox: Interior (Full Negro / Blanco Tesla)
+    // Toybox: Interior Color Dots
     this.el.interiorOptions.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-interior]');
       if (!btn) return;
@@ -493,11 +504,22 @@ export class UIController {
       this.renderToyboxState();
     });
 
-    // Toybox: Glass Tint
+    // Toybox: Glass Mode (Cristal | Polarizado)
     this.el.glassOptions.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-glass]');
       if (!btn) return;
       state.toybox.glassId = btn.dataset.glass;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Glass Tint Color Dots (auto-switches to Polarizado on tap!)
+    this.el.glassTintOptions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-glass-tint]');
+      if (!btn) return;
+      state.toybox.glassId = 'tinted';
+      state.toybox.glassTintId = btn.dataset.glassTint;
       savePersisted();
       this.scene3d.updateAppearance();
       this.renderToyboxState();
@@ -737,8 +759,13 @@ export class UIController {
     this.el.interiorOptions.querySelectorAll('[data-interior]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.interior === (state.toybox.interiorId || 'white'));
     });
+    const isTinted = (state.toybox.glassId || 'tinted') === 'tinted';
     this.el.glassOptions.querySelectorAll('[data-glass]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.glass === (state.toybox.glassId || 'tinted'));
+    });
+    this.el.glassTintOptions.classList.toggle('muted', !isTinted);
+    this.el.glassTintOptions.querySelectorAll('[data-glass-tint]').forEach((btn) => {
+      btn.classList.toggle('active', isTinted && btn.dataset.glassTint === (state.toybox.glassTintId || 'dark'));
     });
     this.el.btnToggleLights.classList.toggle('active', state.toybox.headlightsOn !== false);
     if (document.activeElement !== this.el.plateInput) {

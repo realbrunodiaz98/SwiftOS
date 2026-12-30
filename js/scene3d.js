@@ -1,5 +1,5 @@
 // SwiftOS 3D Engine — Tesla Model 3 v12 Studio Stage + Real Suzuki Swift (GLB)
-import { state, RIM_OPTIONS } from './state.js';
+import { state, RIM_OPTIONS, INTERIOR_OPTIONS, GLASS_TINT_OPTIONS } from './state.js';
 
 let THREE = null;
 let GLTFLoader = null;
@@ -1613,26 +1613,24 @@ export class SwiftScene3D {
       tg.whitewall.visible = activeTire === 'whitewall';
     }
 
-    // Interior Theme: Tesla White vs Full Black
-    const isWhiteInterior = (state.toybox.interiorId || 'white') === 'white';
+    // Interior Upholstery Theme (6 rich color dots!)
+    const interiorOpt = INTERIOR_OPTIONS.find((o) => o.id === (state.toybox.interiorId || 'white')) || INTERIOR_OPTIONS[1];
     if (this.seatMaterial) {
-      this.seatMaterial.color.set(isWhiteInterior ? '#eceff6' : '#14171e');
-      this.seatMaterial.roughness = isWhiteInterior ? 0.55 : 0.64;
+      this.seatMaterial.color.set(interiorOpt.seatColor);
+      this.seatMaterial.roughness = interiorOpt.roughness;
       this.seatMaterial.needsUpdate = true;
     }
 
-    // Glass Tint: Polarizado / Cristal / Rojo Tesla!
+    // Glass Mode (Cristal | Polarizado) + 6 Tint Colors!
     const glassId = state.toybox.glassId || 'tinted';
     if (this.glassMaterial) {
-      if (glassId === 'red') {
-        this.glassMaterial.color.set('#7a121d');
-        this.glassMaterial.opacity = 0.72;
-      } else if (glassId === 'clear') {
+      if (glassId === 'clear') {
         this.glassMaterial.color.set('#1f2836');
-        this.glassMaterial.opacity = 0.36;
+        this.glassMaterial.opacity = 0.34;
       } else {
-        this.glassMaterial.color.set('#0a0f18');
-        this.glassMaterial.opacity = 0.78;
+        const tintOpt = GLASS_TINT_OPTIONS.find((t) => t.id === (state.toybox.glassTintId || 'dark')) || GLASS_TINT_OPTIONS[0];
+        this.glassMaterial.color.set(tintOpt.color);
+        this.glassMaterial.opacity = tintOpt.opacity;
       }
       this.glassMaterial.needsUpdate = true;
     }

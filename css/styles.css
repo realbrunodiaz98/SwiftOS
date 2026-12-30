@@ -1115,11 +1115,16 @@ html, body {
   background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 35%, #a855f7 68%, #ec4899 100%) !important;
 }
 
-/* Rim Color Dots (sleek inline row beside RINES 3D label!) */
+/* Color Dots Row (inline beside RINES, INTERIOR & VIDRIOS labels!) */
 .rim-dot-row {
   display: flex;
   align-items: center;
   gap: 7px;
+  transition: opacity 0.2s ease;
+}
+
+.rim-dot-row.muted {
+  opacity: 0.35;
 }
 
 .rim-dot {
