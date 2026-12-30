@@ -46,11 +46,6 @@ export class AmbientMapController {
     this.dispLon = state.settings.lastLon ?? DEFAULT_LON;
     this.dispHeading = 0;
 
-    // Recent blue breadcrumb trail [{lat, lon}]
-    this.trail = [];
-    this.lastTrailLat = null;
-    this.lastTrailLon = null;
-
     this.needsRedraw = true;
     this.lastDrawTime = 0;
     this.downloading = false;
@@ -102,25 +97,10 @@ export class AmbientMapController {
     const lat = state.live.lat;
     const lon = state.live.lon;
     if (lat !== null && lon !== null && !Number.isNaN(lat) && !Number.isNaN(lon)) {
-      // Snap cleanly & reset trail on teleport/start jumps (> ~250m, e.g. switching to DEMO)
+      // Snap cleanly on large jumps (> ~250m, e.g. switching DEMO on/off)
       if (Math.abs(lat - this.dispLat) > 0.0025 || Math.abs(lon - this.dispLon) > 0.0025) {
         this.dispLat = lat;
         this.dispLon = lon;
-        this.trail = [];
-        this.lastTrailLat = lat;
-        this.lastTrailLon = lon;
-      }
-
-      // Append to subtle blue breadcrumb trail every ~14m while moving smoothly
-      const stepDeg = this.lastTrailLat === null ? 0 : Math.hypot(lat - this.lastTrailLat, lon - this.lastTrailLon);
-      if (this.lastTrailLat === null) {
-        this.lastTrailLat = lat;
-        this.lastTrailLon = lon;
-      } else if (stepDeg > 0.00013 && stepDeg < 0.0025) {
-        this.trail.push({ lat, lon });
-        if (this.trail.length > 22) this.trail.shift();
-        this.lastTrailLat = lat;
-        this.lastTrailLon = lon;
       }
       this.needsRedraw = true;
     }
@@ -303,24 +283,6 @@ export class AmbientMapController {
           }
         }
       }
-    }
-
-    // Draw subtle blue path trail behind the car when rolling
-    if (this.trail.length >= 2) {
-      ctx.beginPath();
-      for (let i = 0; i < this.trail.length; i++) {
-        const pt = latLonToTileFloat(this.trail[i].lat, this.trail[i].lon, zoom);
-        const px = (pt.x - centerTile.x) * TILE_SIZE;
-        const py = (pt.y - centerTile.y) * TILE_SIZE;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.lineTo(0, 0);
-      ctx.strokeStyle = 'rgba(59, 130, 246, 0.52)';
-      ctx.lineWidth = 3.2;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.stroke();
     }
 
     ctx.restore();

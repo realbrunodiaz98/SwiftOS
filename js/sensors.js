@@ -162,24 +162,29 @@ export class SensorController {
           state.live.altitudeM = Math.round(coords.altitude);
         }
 
-        // Update live GPS coordinates for the ambient corner map (and save last known location)
+        // Update live GPS coordinates for the ambient corner map (ignore coarse Wi-Fi/IP jumps > 150m if we already have a position)
         if (coords.latitude !== null && coords.longitude !== null) {
-          const prevLat = state.live.lat;
-          const prevLon = state.live.lon;
-          state.live.lat = coords.latitude;
-          state.live.lon = coords.longitude;
-          if (acc <= 50) {
-            state.settings.lastLat = Number(coords.latitude.toFixed(5));
-            state.settings.lastLon = Number(coords.longitude.toFixed(5));
-          }
-          // Prefer chip GPS heading when moving; fallback to bearing between consecutive clean points
-          const rawSpd = coords.speed !== null && coords.speed >= 0 ? coords.speed * 3.6 : 0;
-          if (rawSpd >= 4 && coords.heading !== null && !Number.isNaN(coords.heading)) {
-            state.live.headingDeg = coords.heading;
-          } else if (prevLat !== null && prevLon !== null && rawSpd >= 4) {
-            const stepM = haversineKm(prevLat, prevLon, coords.latitude, coords.longitude) * 1000;
-            if (stepM >= 4) {
-              state.live.headingDeg = computeBearingDeg(prevLat, prevLon, coords.latitude, coords.longitude);
+          const alreadyHasFix = state.live.lat !== null && state.live.lon !== null;
+          if (!alreadyHasFix || acc <= 150) {
+            const prevLat = state.live.lat;
+            const prevLon = state.live.lon;
+            state.live.lat = coords.latitude;
+            state.live.lon = coords.longitude;
+            this.realLat = coords.latitude;
+            this.realLon = coords.longitude;
+            if (acc <= 50) {
+              state.settings.lastLat = Number(coords.latitude.toFixed(5));
+              state.settings.lastLon = Number(coords.longitude.toFixed(5));
+            }
+            // Prefer chip GPS heading when moving; fallback to bearing between consecutive clean points
+            const rawSpd = coords.speed !== null && coords.speed >= 0 ? coords.speed * 3.6 : 0;
+            if (rawSpd >= 4 && coords.heading !== null && !Number.isNaN(coords.heading)) {
+              state.live.headingDeg = coords.heading;
+            } else if (prevLat !== null && prevLon !== null && rawSpd >= 4) {
+              const stepM = haversineKm(prevLat, prevLon, coords.latitude, coords.longitude) * 1000;
+              if (stepM >= 4) {
+                state.live.headingDeg = computeBearingDeg(prevLat, prevLon, coords.latitude, coords.longitude);
+              }
             }
           }
         }
@@ -573,10 +578,10 @@ export class SensorController {
     state.obd.status = 'simulated';
     state.obd.deviceName = 'Simulador K12B (Demo)';
     this.simElapsed = 0;
-    // Start DEMO route on Villa Nueva -> San Cristóbal real coordinates!
-    this.simLat = 14.5450;
-    this.simLon = -90.5960;
-    this.simHeading = 342;
+    // Follow actual Calzada Aguilar Batres (straight real highway segment in Guatemala!) during DEMO
+    this.simLat = 14.5602;
+    this.simLon = -90.5621;
+    this.simHeading = 24;
 
     // Start rolling smoothly into driving mode
     this.simTimer = setInterval(() => {
@@ -629,17 +634,15 @@ export class SensorController {
       // In DEMO mode, advance Current Drive & Trip B live (without corrupting real odometer!)
       if (distStepM > 0.1) {
         addDrivenDistanceKm(distStepM / 1000, 0.2, false);
-        // Advance simulated GPS coordinates smoothly along gentle road curves
-        this.simHeading = (342 + Math.sin(t * 0.14) * 32 + 360) % 360;
+        // Stay cleanly on real Calzada Aguilar Batres heading NNE (24 deg)
         const hRad = (this.simHeading * Math.PI) / 180;
         const dLatDeg = (distStepM * Math.cos(hRad)) / 111111;
         const dLonDeg = (distStepM * Math.sin(hRad)) / (111111 * Math.cos((this.simLat * Math.PI) / 180));
         this.simLat += dLatDeg;
         this.simLon += dLonDeg;
-        // Loop softly inside Guatemala Metro so DEMO stays on downloaded tiles
-        if (this.simLat > 14.62 || this.simLat < 14.52) {
-          this.simLat = 14.5450;
-          this.simLon = -90.5960;
+        if (this.simLat > 14.6020) {
+          this.simLat = 14.5602;
+          this.simLon = -90.5621;
         }
       }
 
@@ -704,6 +707,11 @@ export class SensorController {
     state.live.braking = false;
     state.live.driving = false;
     state.live.menuUnlockedWhileDriving = false;
+
+    // Restore real GPS position immediately on stopping DEMO so map never jumps minutes later!
+    state.live.lat = this.realLat ?? state.settings.lastLat ?? null;
+    state.live.lon = this.realLon ?? state.settings.lastLon ?? null;
+    state.live.headingDeg = 0;
 
     if (state.obd.status === 'simulated') {
       state.obd.status = 'disconnected';

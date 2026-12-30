@@ -229,7 +229,7 @@ export const state = {
   },
   ui: {
     activeTab: 'toybox', // toybox | health | system
-    panelCollapsed: false,
+    panelCollapsed: true,
     tripModalOpen: false
   }
 };
