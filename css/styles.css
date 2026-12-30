@@ -57,7 +57,7 @@ html, body {
   overflow: hidden;
 }
 
-/* Top Bar — Floating & Seamless (Model 3 v12 style) */
+/* Top Bar — Floating & Seamless (Model 3 v12 style, zero dark haze over speedometer!) */
 .top-bar {
   position: absolute;
   top: 0;
@@ -68,7 +68,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   padding: 0 22px;
-  background: linear-gradient(180deg, rgba(11, 12, 16, 0.78) 0%, rgba(11, 12, 16, 0) 100%);
+  background: transparent;
   border-bottom: none;
   pointer-events: none;
   z-index: 25;
@@ -144,14 +144,14 @@ html, body {
 .status-chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 40px;
-  padding: 0 15px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--border-hairline);
-  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(14, 17, 24, 0.58);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   cursor: pointer;
@@ -229,39 +229,74 @@ html, body {
   cursor: default;
 }
 
+/* Feathered Ambient Corner Map (Tesla Model 3 v12 top-right style, zero hard borders, zero WebGL!) */
+.ambient-map-wrap {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(44vw, 480px);
+  height: min(56vh, 410px);
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  -webkit-mask-image: radial-gradient(ellipse 92% 92% at 88% 16%, rgba(0, 0, 0, 1) 24%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0) 86%);
+  mask-image: radial-gradient(ellipse 92% 92% at 88% 16%, rgba(0, 0, 0, 1) 24%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0) 86%);
+}
+
+.ambient-map-wrap.visible {
+  opacity: 0.94;
+}
+
+.ambient-map-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: brightness(1.48) contrast(1.22);
+}
+
+.ambient-map-arrow {
+  position: absolute;
+  left: 68%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.85));
+  pointer-events: none;
+}
+
 .stage-hud-top {
   position: absolute;
-  top: 24px;
-  left: 24px;
+  top: 18px;
+  left: 26px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
   pointer-events: none;
-  z-index: 10;
+  z-index: 26;
 }
 
 .hud-speed-block {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 9px;
 }
 
 .hud-speed-val {
-  font-size: 98px;
-  font-weight: 200;
-  line-height: 0.86;
+  font-size: 116px;
+  font-weight: 300;
+  line-height: 0.88;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.55);
 }
 
 .hud-speed-unit {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
   letter-spacing: 0.02em;
-  color: var(--text-secondary);
+  color: #cbd5e1;
 }
 
 .hud-gear-badge {
@@ -512,6 +547,12 @@ html, body {
   transition: all 0.15s ease;
 }
 
+.ghost-btn:hover, .ghost-btn.active {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: rgba(30, 38, 54, 0.85);
+}
+
 .ghost-primary {
   border-color: rgba(59, 130, 246, 0.55);
   background: rgba(25, 45, 82, 0.88);
@@ -538,25 +579,43 @@ html, body {
 
 .ghost-park.active {
   border-color: rgba(245, 158, 11, 0.75);
-  background: rgba(245, 158, 11, 0.22);
+  background: rgba(245, 158, 11, 0.24);
   color: #fde68a;
   box-shadow: 0 0 14px rgba(245, 158, 11, 0.22);
 }
 
-@media (max-width: 1280px) {
-  .app-shell:not(.panel-collapsed) .ghost-btn {
-    padding: 0 14px;
-    font-size: 14.5px;
-  }
-  .app-shell:not(.panel-collapsed) .stage-quick-btns {
-    gap: 7px;
-  }
+.ghost-map {
+  width: 54px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
 }
 
-.ghost-btn:hover, .ghost-btn.active {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-  background: rgba(30, 38, 54, 0.85);
+.ghost-map.active {
+  border-color: rgba(59, 130, 246, 0.65);
+  background: rgba(59, 130, 246, 0.24);
+  color: #93c5fd;
+}
+
+@media (max-width: 1280px) {
+  .app-shell:not(.panel-collapsed) .ghost-btn:not(.ghost-park):not(.ghost-map) {
+    padding: 0 12px;
+    font-size: 13.5px;
+  }
+  .app-shell:not(.panel-collapsed) .ghost-park,
+  .app-shell:not(.panel-collapsed) .ghost-map {
+    width: 48px;
+    height: 48px;
+  }
+  .app-shell:not(.panel-collapsed) .ghost-btn {
+    height: 48px;
+  }
+  .app-shell:not(.panel-collapsed) .stage-quick-btns,
+  .app-shell:not(.panel-collapsed) .stage-left-controls {
+    gap: 6px;
+  }
 }
 
 #btn-toggle-lights.active, #btn-toggle-trips.active {

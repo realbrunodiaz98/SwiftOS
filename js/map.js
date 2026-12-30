@@ -1,0 +1,431 @@
+// SwiftOS Ambient Corner Map — Ultra-Lightweight, 100% Offline-Capable Tesla v12 Corner Map
+// Zero WebGL, zero external libraries, zero backdrop-filter -> 60 FPS untouched on Celero 5G Tab!
+import { state } from './state.js';
+
+export const MAP_CACHE_NAME = 'swiftos-map-tiles-v1';
+const TILE_HOST = 'https://a.basemaps.cartocdn.com/dark_nolabels';
+const TILE_SIZE = 256;
+
+// Default center: Guatemala Metro (Villa Nueva / San Cristóbal / Mixco / Ciudad de Guatemala)
+const DEFAULT_LAT = 14.580;
+const DEFAULT_LON = -90.575;
+
+function latLonToTileFloat(lat, lon, zoom) {
+  const n = Math.pow(2, zoom);
+  const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
+  const latRad = (clampedLat * Math.PI) / 180;
+  const x = ((lon + 180) / 360) * n;
+  const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+  return { x, y };
+}
+
+function tileUrl(z, x, y) {
+  const n = Math.pow(2, z);
+  const wx = ((x % n) + n) % n;
+  if (y < 0 || y >= n) return null;
+  return `${TILE_HOST}/${z}/${wx}/${y}.png`;
+}
+
+function lerpAngleDeg(current, target, alpha) {
+  let diff = ((target - current + 540) % 360) - 180;
+  return (current + diff * alpha + 360) % 360;
+}
+
+export class AmbientMapController {
+  constructor(wrapEl, canvasEl) {
+    this.wrapEl = wrapEl;
+    this.canvas = canvasEl;
+    this.ctx = canvasEl ? canvasEl.getContext('2d', { alpha: false }) : null;
+
+    this.tileMem = new Map(); // url -> { status: 'loading'|'ok'|'err', img }
+    this.maxMemTiles = 72;
+
+    // Smoothly interpolated map camera state
+    this.dispLat = state.settings.lastLat ?? DEFAULT_LAT;
+    this.dispLon = state.settings.lastLon ?? DEFAULT_LON;
+    this.dispHeading = 0;
+
+    // Recent blue breadcrumb trail [{lat, lon}]
+    this.trail = [];
+    this.lastTrailLat = null;
+    this.lastTrailLon = null;
+
+    this.needsRedraw = true;
+    this.lastDrawTime = 0;
+    this.downloading = false;
+
+    // Arrow focal pivot inside the corner canvas (matches Tesla v12 top-right fade!)
+    this.pivotXFrac = 0.68;
+    this.pivotYFrac = 0.48;
+
+    if (this.canvas && this.ctx) {
+      this.resize();
+      window.addEventListener('resize', () => this.resize());
+      this.loop = this.loop.bind(this);
+      requestAnimationFrame(this.loop);
+    }
+  }
+
+  resize() {
+    if (!this.canvas || !this.wrapEl) return;
+    const rect = this.wrapEl.getBoundingClientRect();
+    const w = Math.max(260, Math.round(rect.width || 420));
+    const h = Math.max(220, Math.round(rect.height || 360));
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    this.cssW = w;
+    this.cssH = h;
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.needsRedraw = true;
+  }
+
+  isVisible() {
+    return !!(
+      this.wrapEl &&
+      state.settings.showAmbientMap &&
+      state.ui.panelCollapsed
+    );
+  }
+
+  syncVisibility() {
+    if (!this.wrapEl) return;
+    const show = this.isVisible();
+    this.wrapEl.classList.toggle('visible', show);
+    if (show) {
+      this.needsRedraw = true;
+    }
+  }
+
+  onLocationUpdate() {
+    const lat = state.live.lat;
+    const lon = state.live.lon;
+    if (lat !== null && lon !== null && !Number.isNaN(lat) && !Number.isNaN(lon)) {
+      // Snap instantly on first real fix instead of flying across the map
+      if (Math.abs(lat - this.dispLat) > 0.05 || Math.abs(lon - this.dispLon) > 0.05) {
+        this.dispLat = lat;
+        this.dispLon = lon;
+        this.trail = [];
+      }
+
+      // Append to subtle blue breadcrumb trail every ~12m while moving
+      if (
+        this.lastTrailLat === null ||
+        Math.hypot(lat - this.lastTrailLat, lon - this.lastTrailLon) > 0.00011
+      ) {
+        this.trail.push({ lat, lon });
+        if (this.trail.length > 28) this.trail.shift();
+        this.lastTrailLat = lat;
+        this.lastTrailLon = lon;
+      }
+      this.needsRedraw = true;
+    }
+  }
+
+  getTile(z, tx, ty) {
+    const url = tileUrl(z, tx, ty);
+    if (!url) return null;
+
+    const existing = this.tileMem.get(url);
+    if (existing) return existing;
+
+    // Evict oldest tiles if memory cache grows
+    if (this.tileMem.size >= this.maxMemTiles) {
+      const firstKey = this.tileMem.keys().next().value;
+      this.tileMem.delete(firstKey);
+    }
+
+    const entry = { status: 'loading', img: new Image() };
+    entry.img.crossOrigin = 'anonymous';
+    this.tileMem.set(url, entry);
+
+    // Load from Cache API first (instant 100% offline!) -> network fallback if online
+    this.loadTileImage(url, entry);
+    return entry;
+  }
+
+  async loadTileImage(url, entry) {
+    try {
+      let blob = null;
+      if ('caches' in window) {
+        const cache = await caches.open(MAP_CACHE_NAME);
+        const cachedResp = await cache.match(url);
+        if (cachedResp && cachedResp.ok) {
+          blob = await cachedResp.blob();
+        }
+      }
+
+      if (blob) {
+        const objUrl = URL.createObjectURL(blob);
+        entry.img.onload = () => {
+          URL.revokeObjectURL(objUrl);
+          entry.status = 'ok';
+          this.needsRedraw = true;
+        };
+        entry.img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          entry.status = 'err';
+        };
+        entry.img.src = objUrl;
+        return;
+      }
+
+      // Not cached yet: only attempt fetch when online (never hangs offline!)
+      if (!navigator.onLine) {
+        entry.status = 'err';
+        return;
+      }
+
+      const resp = await fetch(url, { mode: 'cors' });
+      if (!resp.ok) {
+        entry.status = 'err';
+        return;
+      }
+      const cloneForCache = resp.clone();
+      const fetchedBlob = await resp.blob();
+
+      if ('caches' in window) {
+        caches.open(MAP_CACHE_NAME).then((c) => c.put(url, cloneForCache)).catch(() => {});
+      }
+
+      const objUrl = URL.createObjectURL(fetchedBlob);
+      entry.img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        entry.status = 'ok';
+        this.needsRedraw = true;
+      };
+      entry.img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        entry.status = 'err';
+      };
+      entry.img.src = objUrl;
+    } catch {
+      entry.status = 'err';
+    }
+  }
+
+  loop(now) {
+    requestAnimationFrame(this.loop);
+
+    // Zero CPU/GPU cost when hidden or side panel is open!
+    if (!this.isVisible()) return;
+
+    // Throttle to ~20 FPS max — buttery smooth for a subtle corner map, zero impact on 3D Swift!
+    if (now - this.lastDrawTime < 48) return;
+
+    const targetLat = state.live.lat ?? state.settings.lastLat ?? DEFAULT_LAT;
+    const targetLon = state.live.lon ?? state.settings.lastLon ?? DEFAULT_LON;
+    const targetHeading = state.live.headingDeg ?? this.dispHeading;
+
+    const dLat = targetLat - this.dispLat;
+    const dLon = targetLon - this.dispLon;
+    const movingVisually = Math.abs(dLat) > 1e-6 || Math.abs(dLon) > 1e-6;
+    const angleDiff = Math.abs(((targetHeading - this.dispHeading + 540) % 360) - 180);
+    const rotatingVisually = angleDiff > 0.25;
+
+    if (!this.needsRedraw && !movingVisually && !rotatingVisually) return;
+
+    this.dispLat += dLat * 0.22;
+    this.dispLon += dLon * 0.22;
+    this.dispHeading = lerpAngleDeg(this.dispHeading, targetHeading, 0.14);
+
+    this.draw();
+    this.lastDrawTime = now;
+    this.needsRedraw = movingVisually || rotatingVisually;
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    const W = this.cssW || 420;
+    const H = this.cssH || 360;
+    const pivotX = W * this.pivotXFrac;
+    const pivotY = H * this.pivotYFrac;
+    const zoom = 15;
+
+    // Clean dark cockpit background matching #15171d
+    ctx.fillStyle = '#12141a';
+    ctx.fillRect(0, 0, W, H);
+
+    const centerTile = latLonToTileFloat(this.dispLat, this.dispLon, zoom);
+    const cxTile = Math.floor(centerTile.x);
+    const cyTile = Math.floor(centerTile.y);
+    const fracX = (centerTile.x - cxTile) * TILE_SIZE;
+    const fracY = (centerTile.y - cyTile) * TILE_SIZE;
+
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    // Rotate map heading-up (so the road ahead flows downward toward the blue arrow!)
+    ctx.rotate((-this.dispHeading * Math.PI) / 180);
+
+    // Draw subtle dark radar grid as fallback under tiles (looks sleek even outside downloaded zones!)
+    this.drawSubtleFallbackGrid(ctx, fracX, fracY);
+
+    // Draw 3x3 (or 5x5 on wide) dark street tiles around current position
+    const radius = 2;
+    for (let dx = -radius; dx <= radius; dx++) {
+      for (let dy = -radius; dy <= radius; dy++) {
+        const tx = cxTile + dx;
+        const ty = cyTile + dy;
+        const drawX = dx * TILE_SIZE - fracX;
+        const drawY = dy * TILE_SIZE - fracY;
+
+        // Skip tiles clearly outside visible corner radius
+        if (Math.hypot(drawX + TILE_SIZE * 0.5, drawY + TILE_SIZE * 0.5) > Math.max(W, H) * 1.15) {
+          continue;
+        }
+
+        const tile15 = this.getTile(zoom, tx, ty);
+        if (tile15 && tile15.status === 'ok') {
+          ctx.drawImage(tile15.img, drawX, drawY, TILE_SIZE, TILE_SIZE);
+        } else {
+          // Seamless Zoom-14 offline fallback (covers entire ~29x29 km Guatemala Metro area!)
+          const ptx = Math.floor(tx / 2);
+          const pty = Math.floor(ty / 2);
+          const tile14 = this.getTile(zoom - 1, ptx, pty);
+          if (tile14 && tile14.status === 'ok') {
+            const subX = (tx - ptx * 2) * (TILE_SIZE / 2);
+            const subY = (ty - pty * 2) * (TILE_SIZE / 2);
+            ctx.drawImage(
+              tile14.img,
+              subX,
+              subY,
+              TILE_SIZE / 2,
+              TILE_SIZE / 2,
+              drawX,
+              drawY,
+              TILE_SIZE,
+              TILE_SIZE
+            );
+          }
+        }
+      }
+    }
+
+    // Draw subtle blue path trail behind the car when rolling
+    if (this.trail.length >= 2) {
+      ctx.beginPath();
+      for (let i = 0; i < this.trail.length; i++) {
+        const pt = latLonToTileFloat(this.trail[i].lat, this.trail[i].lon, zoom);
+        const px = (pt.x - centerTile.x) * TILE_SIZE;
+        const py = (pt.y - centerTile.y) * TILE_SIZE;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.lineTo(0, 0);
+      ctx.strokeStyle = 'rgba(59, 130, 246, 0.52)';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  drawSubtleFallbackGrid(ctx, fracX, fracY) {
+    const step = 64;
+    const ox = -(fracX % step);
+    const oy = -(fracY % step);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.065)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = ox - 448; x <= 448; x += step) {
+      ctx.moveTo(x, -448);
+      ctx.lineTo(x, 448);
+    }
+    for (let y = oy - 448; y <= 448; y += step) {
+      ctx.moveTo(-448, y);
+      ctx.lineTo(448, y);
+    }
+    ctx.stroke();
+  }
+
+  // Count tiles currently stored offline in Cache API
+  async getCachedTileCount() {
+    if (!('caches' in window)) return 0;
+    try {
+      const cache = await caches.open(MAP_CACHE_NAME);
+      const keys = await cache.keys();
+      return keys.length;
+    } catch {
+      return 0;
+    }
+  }
+
+  // Download Guatemala Metro / current area (~26x26 km at z14 + ~18x18 km at z15 = ~2 MB total!) for 100% offline use
+  async downloadOfflineZone(onProgress) {
+    if (this.downloading) return { ok: false, reason: 'busy' };
+    if (!navigator.onLine) return { ok: false, reason: 'offline' };
+    if (!('caches' in window)) return { ok: false, reason: 'unsupported' };
+
+    this.downloading = true;
+    const lat = state.live.lat ?? state.settings.lastLat ?? DEFAULT_LAT;
+    const lon = state.live.lon ?? state.settings.lastLon ?? DEFAULT_LON;
+
+    const urls = [];
+    // Zoom 14 blanket (11x11 = 121 tiles, ~26 km x 26 km)
+    const c14 = latLonToTileFloat(lat, lon, 14);
+    const x14 = Math.floor(c14.x);
+    const y14 = Math.floor(c14.y);
+    for (let dx = -5; dx <= 5; dx++) {
+      for (let dy = -5; dy <= 5; dy++) {
+        const u = tileUrl(14, x14 + dx, y14 + dy);
+        if (u) urls.push(u);
+      }
+    }
+
+    // Zoom 15 detailed street grid (15x15 = 225 tiles, ~18 km x 18 km)
+    const c15 = latLonToTileFloat(lat, lon, 15);
+    const x15 = Math.floor(c15.x);
+    const y15 = Math.floor(c15.y);
+    for (let dx = -7; dx <= 7; dx++) {
+      for (let dy = -7; dy <= 7; dy++) {
+        const u = tileUrl(15, x15 + dx, y15 + dy);
+        if (u) urls.push(u);
+      }
+    }
+
+    let done = 0;
+    let saved = 0;
+    const total = urls.length;
+
+    try {
+      const cache = await caches.open(MAP_CACHE_NAME);
+      const BATCH = 8;
+
+      for (let i = 0; i < urls.length; i += BATCH) {
+        const slice = urls.slice(i, i + BATCH);
+        await Promise.all(
+          slice.map(async (u) => {
+            try {
+              const hit = await cache.match(u);
+              if (hit && hit.ok) {
+                saved++;
+              } else {
+                const resp = await fetch(u, { mode: 'cors' });
+                if (resp && resp.ok) {
+                  await cache.put(u, resp);
+                  saved++;
+                }
+              }
+            } catch {
+              // ignore individual transient errors
+            } finally {
+              done++;
+            }
+          })
+        );
+        if (onProgress) onProgress(done, total);
+      }
+
+      // Clear failed memory entries so newly cached tiles draw immediately
+      for (const [k, v] of this.tileMem.entries()) {
+        if (v.status === 'err') this.tileMem.delete(k);
+      }
+      this.needsRedraw = true;
+      return { ok: true, saved, total };
+    } finally {
+      this.downloading = false;
+    }
+  }
+}

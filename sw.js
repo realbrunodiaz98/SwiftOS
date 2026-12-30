@@ -1,4 +1,5 @@
-const CACHE_NAME = 'swiftos-v2.10.0';
+const CACHE_NAME = 'swiftos-v2.11.0';
+const MAP_CACHE_NAME = 'swiftos-map-tiles-v1';
 
 const LOCAL_ASSETS = [
   './',
@@ -9,6 +10,7 @@ const LOCAL_ASSETS = [
   './css/styles.css',
   './js/state.js',
   './js/scene3d.js',
+  './js/map.js',
   './js/sensors.js',
   './js/obd.js',
   './js/ui.js',
@@ -44,7 +46,10 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        // Keep persistent offline map tiles across SwiftOS app updates!
+        keys
+          .filter((k) => k !== CACHE_NAME && k !== MAP_CACHE_NAME)
+          .map((k) => caches.delete(k))
       )
     )
   );
@@ -55,6 +60,24 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+
+  // Offline Map Tiles (CartoDB Dark Matter no-labels): Cache-First, persistent across updates
+  if (url.hostname.endsWith('basemaps.cartocdn.com')) {
+    event.respondWith(
+      caches.open(MAP_CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(event.request).then((response) => {
+            if (response && response.ok) {
+              cache.put(event.request, response.clone());
+            }
+            return response;
+          });
+        })
+      )
+    );
+    return;
+  }
   const isHeavyImmutable =
     url.pathname.endsWith('.glb') ||
     url.hostname.includes('cdn.jsdelivr.net') ||

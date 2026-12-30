@@ -21,10 +21,11 @@ import {
 const SENS_LABELS = { 1: 'Muy Baja', 2: 'Baja', 3: 'Media', 4: 'Alta', 5: 'Muy Alta' };
 
 export class UIController {
-  constructor({ scene3d, sensors, obd }) {
+  constructor({ scene3d, sensors, obd, ambientMap }) {
     this.scene3d = scene3d;
     this.sensors = sensors;
     this.obd = obd;
+    this.ambientMap = ambientMap;
     this.toastTimer = null;
 
     this.cacheDom();
@@ -32,6 +33,7 @@ export class UIController {
     this.bindEvents();
     this.startClock();
     this.renderAll();
+    this.refreshMapCacheStatus();
   }
 
   cacheDom() {
@@ -48,6 +50,7 @@ export class UIController {
       btnTogglePanel: document.getElementById('btn-toggle-panel'),
       panelToggleText: document.getElementById('panel-toggle-text'),
       btnParkToggle: document.getElementById('btn-park-toggle'),
+      btnToggleMap: document.getElementById('btn-toggle-map'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
 
       hudSpeedBlock: document.getElementById('hud-speed-block'),
@@ -141,6 +144,8 @@ export class UIController {
       toggleSpeed: document.getElementById('toggle-speed'),
       toggleAutoSimplify: document.getElementById('toggle-autosimplify'),
       wakelockBadge: document.getElementById('wakelock-badge'),
+      mapCacheStatus: document.getElementById('map-cache-status'),
+      btnDownloadMap: document.getElementById('btn-download-map'),
       btnSimMain: document.getElementById('btn-sim-main'),
       btnExportData: document.getElementById('btn-export-data'),
       importDataInput: document.getElementById('import-data-input'),
@@ -215,6 +220,7 @@ export class UIController {
     this.el.btnTogglePanel.addEventListener('click', () => {
       state.ui.panelCollapsed = !state.ui.panelCollapsed;
       this.renderMode();
+      if (this.ambientMap) this.ambientMap.syncVisibility();
     });
 
     // Manual "P" (Parking) button — locks parked view until > 5 km/h
@@ -225,6 +231,43 @@ export class UIController {
           ? 'En Parking (P) · Retomará al superar 5 km/h'
           : 'Parking (P) liberado'
       );
+    });
+
+    // Discreet ambient map toggle button
+    this.el.btnToggleMap.addEventListener('click', () => {
+      state.settings.showAmbientMap = !state.settings.showAmbientMap;
+      savePersisted();
+      this.el.btnToggleMap.classList.toggle('active', state.settings.showAmbientMap);
+      if (this.ambientMap) this.ambientMap.syncVisibility();
+      if (state.settings.showAmbientMap && !state.ui.panelCollapsed) {
+        this.showToast('Mapa encendido (visible al ocultar el menú)');
+      } else {
+        this.showToast(state.settings.showAmbientMap ? 'Mapa ambiental encendido' : 'Mapa ambiental oculto');
+      }
+    });
+
+    // Download offline map zone (Wi-Fi)
+    this.el.btnDownloadMap.addEventListener('click', async () => {
+      if (!this.ambientMap) return;
+      if (!navigator.onLine) {
+        this.showToast('Conectá la tablet a Wi-Fi para descargar el mapa offline');
+        return;
+      }
+      this.el.btnDownloadMap.disabled = true;
+      this.el.btnDownloadMap.textContent = '0%';
+      const res = await this.ambientMap.downloadOfflineZone((done, total) => {
+        const pct = Math.round((done / total) * 100);
+        this.el.btnDownloadMap.textContent = `${pct}%`;
+        this.el.mapCacheStatus.textContent = `Descargando calles oscuras: ${done} / ${total}...`;
+      });
+      this.el.btnDownloadMap.disabled = false;
+      this.el.btnDownloadMap.textContent = 'Actualizar zona';
+      await this.refreshMapCacheStatus();
+      if (res.ok) {
+        this.showToast(`Mapa offline listo (${res.saved} cuadros guardados)`);
+      } else {
+        this.showToast('No se pudo completar la descarga del mapa');
+      }
     });
 
     // Toggle Tesla Trips secondary card visibility
@@ -583,6 +626,18 @@ export class UIController {
     }, 2800);
   }
 
+  async refreshMapCacheStatus() {
+    if (!this.ambientMap || !this.el.mapCacheStatus) return;
+    const count = await this.ambientMap.getCachedTileCount();
+    if (count > 0) {
+      this.el.mapCacheStatus.textContent = `✓ ${count} cuadros guardados offline (listo sin internet)`;
+      this.el.btnDownloadMap.textContent = 'Actualizar zona';
+    } else {
+      this.el.mapCacheStatus.textContent = 'Descargá tu zona con Wi-Fi (~2 MB) para usarlo 100% sin internet en el carro';
+      this.el.btnDownloadMap.textContent = 'Descargar zona';
+    }
+  }
+
   renderAll() {
     this.renderMode();
     this.renderTabs();
@@ -634,6 +689,7 @@ export class UIController {
     this.el.btnTogglePanel.classList.toggle('active', collapsed);
     this.el.panelToggleText.textContent = collapsed ? '☰ Menú' : '✕ Menú';
     this.el.btnParkToggle.classList.toggle('active', !!state.live.parkedHold);
+    this.el.btnToggleMap.classList.toggle('active', state.settings.showAmbientMap !== false);
 
     this.el.viewDriving.classList.toggle('hidden', !simplify);
     this.el.viewStudio.classList.toggle('hidden', simplify);

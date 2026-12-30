@@ -139,7 +139,10 @@ function createDefaultPersisted() {
       pitchOffsetDeg: 0,
       accelLonOffset: 0,
       mountCalibrated: false,
-      odoCalibrationPct: 0 // -8% to +8% fine-tuning vs Suzuki Swift cluster
+      odoCalibrationPct: 0, // -8% to +8% fine-tuning vs Suzuki Swift cluster
+      showAmbientMap: true,
+      lastLat: 14.580,
+      lastLon: -90.575
     },
     maintenance: {
       odometerKm: 115200,
@@ -193,6 +196,9 @@ export const state = {
   live: {
     speedKmh: 0,
     altitudeM: null,
+    lat: null,
+    lon: null,
+    headingDeg: 0,
     slopePct: 0,
     pitchDeg: 0,
     accelLonG: 0,

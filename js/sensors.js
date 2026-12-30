@@ -13,6 +13,15 @@ function haversineKm(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function computeBearingDeg(lat1, lon1, lat2, lon2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+  const x =
+    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
 export class SensorController {
   constructor() {
     this.geoWatchId = null;
@@ -151,6 +160,28 @@ export class SensorController {
         const hasAlt = coords.altitude !== null && !Number.isNaN(coords.altitude);
         if (hasAlt) {
           state.live.altitudeM = Math.round(coords.altitude);
+        }
+
+        // Update live GPS coordinates for the ambient corner map (and save last known location)
+        if (coords.latitude !== null && coords.longitude !== null) {
+          const prevLat = state.live.lat;
+          const prevLon = state.live.lon;
+          state.live.lat = coords.latitude;
+          state.live.lon = coords.longitude;
+          if (acc <= 50) {
+            state.settings.lastLat = Number(coords.latitude.toFixed(5));
+            state.settings.lastLon = Number(coords.longitude.toFixed(5));
+          }
+          // Prefer chip GPS heading when moving; fallback to bearing between consecutive clean points
+          const rawSpd = coords.speed !== null && coords.speed >= 0 ? coords.speed * 3.6 : 0;
+          if (rawSpd >= 4 && coords.heading !== null && !Number.isNaN(coords.heading)) {
+            state.live.headingDeg = coords.heading;
+          } else if (prevLat !== null && prevLon !== null && rawSpd >= 4) {
+            const stepM = haversineKm(prevLat, prevLon, coords.latitude, coords.longitude) * 1000;
+            if (stepM >= 4) {
+              state.live.headingDeg = computeBearingDeg(prevLat, prevLon, coords.latitude, coords.longitude);
+            }
+          }
         }
 
         // Raw Doppler speed from GPS chip (m/s -> km/h). Suppress stationary drift (< 2.0 km/h).
@@ -542,6 +573,10 @@ export class SensorController {
     state.obd.status = 'simulated';
     state.obd.deviceName = 'Simulador K12B (Demo)';
     this.simElapsed = 0;
+    // Start DEMO route on Villa Nueva -> San Cristóbal real coordinates!
+    this.simLat = 14.5450;
+    this.simLon = -90.5960;
+    this.simHeading = 342;
 
     // Start rolling smoothly into driving mode
     this.simTimer = setInterval(() => {
@@ -594,8 +629,23 @@ export class SensorController {
       // In DEMO mode, advance Current Drive & Trip B live (without corrupting real odometer!)
       if (distStepM > 0.1) {
         addDrivenDistanceKm(distStepM / 1000, 0.2, false);
+        // Advance simulated GPS coordinates smoothly along gentle road curves
+        this.simHeading = (342 + Math.sin(t * 0.14) * 32 + 360) % 360;
+        const hRad = (this.simHeading * Math.PI) / 180;
+        const dLatDeg = (distStepM * Math.cos(hRad)) / 111111;
+        const dLonDeg = (distStepM * Math.sin(hRad)) / (111111 * Math.cos((this.simLat * Math.PI) / 180));
+        this.simLat += dLatDeg;
+        this.simLon += dLonDeg;
+        // Loop softly inside Guatemala Metro so DEMO stays on downloaded tiles
+        if (this.simLat > 14.62 || this.simLat < 14.52) {
+          this.simLat = 14.5450;
+          this.simLon = -90.5960;
+        }
       }
 
+      state.live.lat = this.simLat;
+      state.live.lon = this.simLon;
+      state.live.headingDeg = this.simHeading;
       state.live.speedKmh = Math.round(speed);
       state.live.altitudeM = Math.round(newAlt);
       state.live.slopePct = Number(slope.toFixed(1));
