@@ -102,10 +102,6 @@ export class UIController {
       drvNextServiceName: document.getElementById('drv-next-service-name'),
       drvNextServiceBar: document.getElementById('drv-next-service-bar'),
 
-      parkAltitude: document.getElementById('park-altitude'),
-      parkSlope: document.getElementById('park-slope'),
-      parkHealth: document.getElementById('park-health'),
-
       paintPresets: document.getElementById('paint-presets'),
       customColorInput: document.getElementById('custom-color-input'),
       customColorHex: document.getElementById('custom-color-hex'),
@@ -146,10 +142,12 @@ export class UIController {
       wakelockBadge: document.getElementById('wakelock-badge'),
       mapCacheStatus: document.getElementById('map-cache-status'),
       btnDownloadMap: document.getElementById('btn-download-map'),
-      btnSimMain: document.getElementById('btn-sim-main'),
       btnExportData: document.getElementById('btn-export-data'),
       importDataInput: document.getElementById('import-data-input'),
 
+      healthSubBtns: document.querySelectorAll('[data-health-sub]'),
+      healthSubObd: document.getElementById('health-sub-obd'),
+      healthSubMaint: document.getElementById('health-sub-maint'),
       dockBtns: document.querySelectorAll('.dock-btn'),
       tabContents: document.querySelectorAll('.tab-content'),
       toast: document.getElementById('toast')
@@ -182,10 +180,17 @@ export class UIController {
       <button class="option-chip" data-rim-style="${rs.id}">${rs.name}</button>
     `).join('');
 
-    // Rim Color Options
-    this.el.rimOptions.innerHTML = RIM_OPTIONS.map((r) => `
-      <button class="option-chip" data-rim="${r.id}">${r.name}</button>
-    `).join('');
+    // Rim Color Dots (compact metallic swatches beside RINES 3D label!)
+    this.el.rimOptions.innerHTML = RIM_OPTIONS.map((r) => {
+      const bg = r.id === 'chrome'
+        ? 'linear-gradient(135deg, #ffffff 0%, #94a3b8 45%, #f8fafc 75%, #475569 100%)'
+        : r.color;
+      return `
+        <button class="rim-dot" data-rim="${r.id}" title="Rines: ${r.name}" aria-label="${r.name}">
+          <span class="rim-dot-core" style="background:${bg}"></span>
+        </button>
+      `;
+    }).join('');
 
     // Interior Options (Full Negro / Blanco Tesla)
     this.el.interiorOptions.innerHTML = INTERIOR_OPTIONS.map((opt) => `
@@ -204,6 +209,16 @@ export class UIController {
       btn.addEventListener('click', () => {
         state.ui.activeTab = btn.dataset.tab;
         this.renderTabs();
+      });
+    });
+
+    // Health sub-tabs (Motor OBD-II | Servicios K12B)
+    this.el.healthSubBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sub = btn.dataset.healthSub;
+        this.el.healthSubBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        this.el.healthSubObd.classList.toggle('active', sub === 'obd');
+        this.el.healthSubMaint.classList.toggle('active', sub === 'maint');
       });
     });
 
@@ -336,7 +351,6 @@ export class UIController {
       this.showToast(state.live.simulating ? 'Simulación de ruta + K12B activa' : 'Simulación detenida');
     };
     this.el.btnSimToggle.addEventListener('click', toggleSim);
-    this.el.btnSimMain.addEventListener('click', toggleSim);
     this.el.btnDrvSim.addEventListener('click', toggleSim);
 
     // Fullscreen
@@ -633,11 +647,11 @@ export class UIController {
     if (!this.ambientMap || !this.el.mapCacheStatus) return;
     const count = await this.ambientMap.getCachedTileCount();
     if (count > 0) {
-      this.el.mapCacheStatus.textContent = `✓ ${count} cuadros guardados offline (listo sin internet)`;
-      this.el.btnDownloadMap.textContent = 'Actualizar zona';
+      this.el.mapCacheStatus.textContent = `✓ ${count} cuadros guardados offline`;
+      this.el.btnDownloadMap.textContent = 'Actualizar';
     } else {
-      this.el.mapCacheStatus.textContent = 'Descargá tu zona con Wi-Fi (~2 MB) para usarlo 100% sin internet en el carro';
-      this.el.btnDownloadMap.textContent = 'Descargar zona';
+      this.el.mapCacheStatus.textContent = 'Descargá tu zona con Wi-Fi (~26×26 km)';
+      this.el.btnDownloadMap.textContent = 'Descargar';
     }
   }
 
@@ -750,9 +764,6 @@ export class UIController {
 
     this.el.btnSimToggle.classList.toggle('chip-sim', simulating);
     this.el.simChipText.textContent = simulating ? 'DEMO ON' : 'DEMO';
-    this.el.btnSimMain.textContent = simulating
-      ? 'Detener Simulación de Ruta + K12B'
-      : 'Iniciar Simulación de Ruta + K12B';
 
     // Altitude & Slope
     const altStr = altitudeM !== null ? altitudeM.toLocaleString('es-GT') : '—';
@@ -761,8 +772,6 @@ export class UIController {
 
     this.el.drvAltitude.textContent = altStr;
     this.el.drvSlope.textContent = `${slopeSign}${slopeFixed}`;
-    this.el.parkAltitude.textContent = `${altStr} msnm`;
-    this.el.parkSlope.textContent = `${slopeSign}${slopeFixed}%`;
 
     // Slope visual horizon bar tilt
     const visualDeg = Math.max(-22, Math.min(22, -(slopePct || 0) * 1.8));
@@ -797,7 +806,6 @@ export class UIController {
     this.el.drvHealthBadge.textContent = badgeText;
     this.el.healthOverallBadge.className = badgeClass;
     this.el.healthOverallBadge.textContent = badgeText;
-    this.el.parkHealth.textContent = `${health.score}%`;
 
     // Connect button & description
     this.el.btnObdConnect.classList.toggle('connected', status === 'connected');
@@ -910,7 +918,7 @@ export class UIController {
       : `${calPct > 0 ? '+' : ''}${calPct.toFixed(1)}%`;
     this.el.toggleSpeed.checked = state.settings.showSpeedometer;
     this.el.toggleAutoSimplify.checked = state.settings.autoSimplify;
-    this.el.wakelockBadge.textContent = state.live.wakeLockActive ? 'Activo' : 'En espera';
+    this.el.wakelockBadge.textContent = state.live.wakeLockActive ? 'Pantalla ON' : 'En espera';
     this.el.wakelockBadge.className = state.live.wakeLockActive ? 'pill-ok' : 'pill-muted';
   }
 }

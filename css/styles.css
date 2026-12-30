@@ -973,13 +973,13 @@ html, body {
 .progress-fill.warn { background: var(--warn); }
 .progress-fill.danger { background: var(--danger); }
 
-/* STOPPED STUDIO VIEW */
+/* STOPPED STUDIO VIEW (Zero-scroll balanced tablet layout!) */
 .tab-content {
   display: none;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 18px 14px;
+  padding: 12px 16px 10px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,0.14) transparent;
 }
@@ -987,68 +987,81 @@ html, body {
 .tab-content.active {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .tab-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
 .tab-header h2 {
-  font-size: 18px;
+  font-size: 16.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .tab-sub {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
 }
 
-/* Mini sensor strip in parked view */
-.mini-sensor-strip {
+/* Segmented Sub-Tab Bar (Salud K12B: Motor OBD | Servicios) */
+.subtab-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.mini-pill {
-  background: rgba(255, 255, 255, 0.03);
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 
-.mini-k {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
-}
-
-.mini-v {
-  font-size: 13px;
+.subtab-btn {
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: all 0.16s ease;
 }
 
-.mini-v.ok { color: #86efac; }
+.subtab-btn.active {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+}
+
+.subtab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.subtab-panel.active {
+  display: flex;
+}
 
 /* Toybox Controls */
 .control-group {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+.group-header-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
 .group-label {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--text-muted);
@@ -1057,14 +1070,16 @@ html, body {
 .swatch-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
+  gap: 6px;
+  justify-items: center;
 }
 
 .paint-swatch {
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 1;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.03);
@@ -1100,23 +1115,60 @@ html, body {
   background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 35%, #a855f7 68%, #ec4899 100%) !important;
 }
 
+/* Rim Color Dots (sleek inline row beside RINES 3D label!) */
+.rim-dot-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rim-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  padding: 2px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.rim-dot:hover {
+  transform: scale(1.1);
+}
+
+.rim-dot.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+  transform: scale(1.08);
+}
+
+.rim-dot-core {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
 .custom-paint-row {
   flex-direction: row;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .picker-inline {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: 7px;
 }
 
 #custom-color-input {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: transparent;
@@ -1132,17 +1184,17 @@ html, body {
 
 .finish-pills {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   background: rgba(255, 255, 255, 0.03);
-  padding: 4px;
-  border-radius: 10px;
+  padding: 3px;
+  border-radius: 9px;
   border: 1px solid var(--border-hairline);
 }
 
 .seg-btn {
-  padding: 6px 9px;
+  padding: 6px 8px;
   border: none;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
   font-size: 11px;
@@ -1158,7 +1210,7 @@ html, body {
 .chip-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  gap: 6px;
 }
 
 .chip-grid.two-col {
@@ -1179,12 +1231,12 @@ html, body {
 }
 
 .option-chip {
-  height: 38px;
+  height: 34px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hairline);
   background: rgba(255, 255, 255, 0.025);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -1209,14 +1261,14 @@ html, body {
 }
 
 .text-input {
-  height: 36px;
-  width: 140px;
-  padding: 0 12px;
+  height: 33px;
+  width: 132px;
+  padding: 0 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1400,20 +1452,20 @@ html, body {
 }
 
 .maint-list {
-  margin-top: 12px;
+  margin-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
 }
 
 .maint-item {
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
-  padding: 10px 12px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .maint-item-top {
@@ -1457,15 +1509,23 @@ html, body {
 .sys-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+  padding: 11px 13px;
+}
+
+.credits-line {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 10.5px;
+  opacity: 0.78;
 }
 
 .sensor-readout-row {
   display: flex;
   justify-content: space-between;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-secondary);
-  padding: 8px 10px;
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.025);
   font-variant-numeric: tabular-nums;
@@ -1474,8 +1534,8 @@ html, body {
 .slider-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
+  gap: 4px;
+  font-size: 11.5px;
   color: var(--text-secondary);
 }
 
@@ -1485,7 +1545,7 @@ html, body {
 }
 
 .toggle-row {
-  padding: 4px 0;
+  padding: 2px 0;
 }
 
 .switch {

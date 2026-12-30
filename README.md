@@ -4,7 +4,7 @@
 
 ---
 
-## Características principales (v2.11.4)
+## Características principales (v2.12.0)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
 - **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs Mali) y halo ambiental dinámico del color de tu carro.
@@ -23,13 +23,13 @@
 - **100% offline y 0% impacto en FPS:** renderizado en un `<canvas>` 2D liviano (sin WebGL extra). Desde **Sensores → Descargar zona** (con Wi-Fi en casa, ~2 MB) guardás ~26×26 km de calles alrededor de tu ubicación en un caché persistente (`swiftos-map-tiles-v2`) que no se borra al actualizar SwiftOS.
 - Botón discreto de mapa junto a `P` para encenderlo o apagarlo cuando querás.
 
-### 3. Toybox 3D (Personalización estilo Tesla)
-- **12 colores minimalistas** en selector de bolitas + color libre HEX + 4 acabados (**Brillo**, **Mate**, **Cromo Líquido**, **Tornasol/Camaleón**).
+### 3. Toybox 3D y Menú Compacto (Cero Scroll en Tablet)
+- **Toybox 3D en 1 sola vista sin scroll:** 12 bolitas de colores + color libre HEX + 4 acabados (**Brillo**, **Mate**, **Cromo Líquido**, **Tornasol/Camaleón**).
 - **Estilo:** `Limpio`, `Techo Negro` (corte exacto por píxel), **`Cruisin' 95`** (pintura perlada *metal flake* estilo Radiator Springs con moldura lateral alineada a la puerta y rayo dorado fino) y **`Cómic GTI`** (sombreado ilustrado + trazos negros 3D sobre los pliegues reales de la carrocería).
 - **Llantas:** `Negras`, `Línea Blanca` y `Cara Blanca` (*whitewall*).
-- **5 diseños de rines 3D reales** (`Y-Sport`, `Aero M3`, `5-Star`, `Mesh`, `Clásico` con copa cromada central) × 5 acabados (`Plata`, `Negro`, `Bronce`, `Cromo`, `Rojo`), con discos de freno y mordazas rojas.
-- **Interior y vidrios:** interior **Blanco Tesla** / **Full Negro** y vidrios **Polarizado**, **Cristal** o **Rojo Tesla**.
-- **Placa trasera minimalista editable** (negro mate).
+- **5 diseños de rines 3D reales** (`Y-Sport`, `Aero M3`, `5-Star`, `Mesh`, `Clásico` con copa cromada central) + **5 bolitas metálicas de color de rines** inline (`Plata`, `Negro`, `Bronce`, `Cromo`, `Rojo`), con discos de freno y mordazas rojas.
+- **Interior y vidrios:** interior **Blanco Tesla** / **Full Negro**, vidrios **Polarizado**, **Cristal** o **Rojo Tesla** y placa editable.
+- **Salud K12B dividida en 2 sub-pestañas (`Motor OBD-II` | `Servicios K12B`)** y **Sensores compacto sin tarjetas duplicadas** para que todo el menú quepa limpio sin scroll en tablets 10.95".
 
 ### 4. Viajes, gasolina y odómetro de precisión
 - Tarjeta flotante translúcida de 4 columnas (tipografía ampliada para lectura rápida): **Viaje Actual**, **Desde Gasolina (`km/gal`)**, **Viaje B** y **Odómetro**.
