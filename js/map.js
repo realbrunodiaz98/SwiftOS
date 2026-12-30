@@ -93,7 +93,11 @@ export class AmbientMapController {
     if (!this.wrapEl) return;
     const show = this.isVisible();
     this.wrapEl.classList.toggle('visible', show);
+    this.pivotXFrac = state.live.driving ? 0.70 : 0.72;
+    this.pivotYFrac = 0.44;
     if (show) {
+      // Match canvas pixel buffer to compact (parked) vs expanded (driving) container cleanly!
+      requestAnimationFrame(() => this.resize());
       this.needsRedraw = true;
     }
   }

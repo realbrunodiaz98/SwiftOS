@@ -223,9 +223,12 @@ export class UIController {
       if (this.ambientMap) this.ambientMap.syncVisibility();
     });
 
-    // Manual "P" (Parking) button — locks parked view until > 5 km/h
+    // Manual "P" (Parking) button — locks parked view & returns smoothly to original 360° camera until > 5 km/h
     this.el.btnParkToggle.addEventListener('click', () => {
       const nowParked = this.sensors.togglePark();
+      if (nowParked) {
+        this.scene3d.resetCamera();
+      }
       this.showToast(
         nowParked
           ? 'En Parking (P) · Retomará al superar 5 km/h'

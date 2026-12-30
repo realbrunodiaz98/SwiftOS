@@ -12,14 +12,15 @@ export class SwiftScene3D {
     this.disposed = false;
 
     // Camera orbit angles (radians)
-    // Default Parked view: Driver-side (LEFT) Front 3/4 slightly elevated & nicely framed for tablets!
+    // Default Parked view: Driver-side (LEFT) Front 3/4 LOW at headlight level (Tesla Model 3 v12 stance!)
     this.targetAzimuth = 2.32;
-    this.targetPolar = 1.18;
-    this.targetDist = 7.15;
+    this.targetPolar = 1.50;
+    this.targetDist = 6.95;
 
     this.azimuth = this.targetAzimuth;
     this.polar = this.targetPolar;
     this.dist = this.targetDist;
+    this.wasDriving = false;
     this.viewShiftRatio = 0.16;
     this.viewShiftYRatio = 0.05;
     this.lastAppliedShiftX = null;
@@ -1661,9 +1662,10 @@ export class SwiftScene3D {
       this.targetPolar = 1.19;    // Lower horizon angle -> sees much more road ahead of the Swift!
       this.targetDist = 12.6 * dScale;
     } else {
+      // Low dramatic headlight-level Front 3/4 driver-side stance (just like Model 3 v12!)
       this.targetAzimuth = 2.32;
-      this.targetPolar = 1.18;
-      this.targetDist = (state.ui.panelCollapsed ? 6.8 : 7.15) * dScale;
+      this.targetPolar = 1.50;
+      this.targetDist = (state.ui.panelCollapsed ? 6.7 : 7.05) * dScale;
     }
     this.velAzimuth = 0;
     this.velPolar = 0;
@@ -1713,7 +1715,7 @@ export class SwiftScene3D {
       this.velAzimuth = dx * 0.0085;
       this.velPolar = -dy * 0.0055;
       this.targetAzimuth += this.velAzimuth;
-      this.targetPolar = Math.max(0.65, Math.min(1.48, this.targetPolar + this.velPolar));
+      this.targetPolar = Math.max(0.65, Math.min(1.54, this.targetPolar + this.velPolar));
     };
 
     const onUp = (e) => {
@@ -1893,7 +1895,13 @@ export class SwiftScene3D {
       this.applyCameraFrameOffset(w, h);
     }
 
-    // 6. Camera Choreography: Driver-side Front 3/4 when STOPPED ↔ Lower & Further Straight Chase when DRIVING
+    // 6. Camera Choreography: Low Headlight-Level Front 3/4 when STOPPED ↔ Straight Chase when DRIVING
+    // Automatically glide back to the original 360° parked view whenever exiting driving mode (Park / Stop / End Demo)!
+    if (this.wasDriving && !isDriving) {
+      this.resetCamera();
+    }
+    this.wasDriving = isDriving;
+
     if (isDriving) {
       const dScale = this.getTabletDistScale();
       const chaseAzimuth = 0.0;
@@ -1910,17 +1918,21 @@ export class SwiftScene3D {
     } else {
       if (!this.isDragging) {
         this.targetAzimuth += this.velAzimuth;
-        this.targetPolar = Math.max(0.62, Math.min(1.48, this.targetPolar + this.velPolar));
+        this.targetPolar = Math.max(0.62, Math.min(1.54, this.targetPolar + this.velPolar));
         this.velAzimuth *= 0.92;
         this.velPolar *= 0.92;
       }
-      this.azimuth += (this.targetAzimuth - this.azimuth) * Math.min(1, dt * 10);
-      this.polar += (this.targetPolar - this.polar) * Math.min(1, dt * 10);
-      this.dist += (this.targetDist - this.dist) * Math.min(1, dt * 10);
+      // Shortest-path angular wrap so returning from Chase (0) -> Parked (2.32) glides cleanly!
+      let diffAz = ((this.targetAzimuth - this.azimuth + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diffAz < -Math.PI) diffAz += Math.PI * 2;
+      const smoothRate = Math.min(1, dt * (this.isDragging ? 14 : 6.5));
+      this.azimuth += diffAz * smoothRate;
+      this.polar += (this.targetPolar - this.polar) * smoothRate;
+      this.dist += (this.targetDist - this.dist) * smoothRate;
     }
 
     const lookTargetZ = isDriving ? 3.2 : 0.0;
-    const lookTargetY = isDriving ? 0.82 : 0.68;
+    const lookTargetY = isDriving ? 0.82 : 0.64;
 
     const sinP = Math.sin(this.polar);
     const camX = Math.sin(this.azimuth) * sinP * this.dist;
