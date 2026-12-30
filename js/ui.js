@@ -52,6 +52,8 @@ export class UIController {
       panelToggleText: document.getElementById('panel-toggle-text'),
       btnParkToggle: document.getElementById('btn-park-toggle'),
       btnToggleMap: document.getElementById('btn-toggle-map'),
+      btnMapZoomIn: document.getElementById('btn-map-zoom-in'),
+      btnMapZoomOut: document.getElementById('btn-map-zoom-out'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
 
       hudSpeedBlock: document.getElementById('hud-speed-block'),
@@ -266,14 +268,32 @@ export class UIController {
     this.el.btnToggleMap.addEventListener('click', () => {
       state.settings.showAmbientMap = !state.settings.showAmbientMap;
       savePersisted();
-      this.el.btnToggleMap.classList.toggle('active', state.settings.showAmbientMap);
+      this.renderMode();
       if (this.ambientMap) this.ambientMap.syncVisibility();
       if (state.settings.showAmbientMap && !state.ui.panelCollapsed) {
         this.showToast('Mapa encendido (visible al ocultar el menú)');
       } else {
-        this.showToast(state.settings.showAmbientMap ? 'Mapa ambiental encendido' : 'Mapa ambiental oculto');
+        this.showToast(state.settings.showAmbientMap ? 'Mapa encendido' : 'Mapa oculto');
       }
     });
+
+    // Offline Map Zoom +/- buttons (3 levels: Lejos z14 / Normal z15 / Cerca z15x1.55)
+    const updateZoomBtns = () => {
+      const z = state.settings.mapZoomLevel ?? 1;
+      if (this.el.btnMapZoomIn) this.el.btnMapZoomIn.disabled = z >= 2;
+      if (this.el.btnMapZoomOut) this.el.btnMapZoomOut.disabled = z <= 0;
+    };
+    const changeMapZoom = (delta) => {
+      if (!this.ambientMap) return;
+      const next = this.ambientMap.setZoomLevel((state.settings.mapZoomLevel ?? 1) + delta);
+      savePersisted();
+      updateZoomBtns();
+      const labels = ['Zoom: Lejos (carretera)', 'Zoom: Normal', 'Zoom: Cerca (ciudad)'];
+      this.showToast(labels[next]);
+    };
+    this.el.btnMapZoomIn.addEventListener('click', () => changeMapZoom(1));
+    this.el.btnMapZoomOut.addEventListener('click', () => changeMapZoom(-1));
+    this.updateZoomBtns = updateZoomBtns;
 
     // Download offline map zone (Wi-Fi)
     this.el.btnDownloadMap.addEventListener('click', async () => {
@@ -720,15 +740,18 @@ export class UIController {
     const driving = state.live.driving;
     const simplify = driving && state.settings.autoSimplify && !state.live.menuUnlockedWhileDriving;
     const collapsed = !!state.ui.panelCollapsed;
+    const mapOn = state.settings.showAmbientMap !== false;
 
     this.el.app.classList.toggle('mode-driving', driving);
     this.el.app.classList.toggle('mode-stopped', !driving);
     this.el.app.classList.toggle('panel-collapsed', collapsed);
+    this.el.app.classList.toggle('map-active', mapOn);
 
     this.el.btnTogglePanel.classList.toggle('active', collapsed);
     this.el.panelToggleText.textContent = collapsed ? '☰ Menú' : '✕ Menú';
     this.el.btnParkToggle.classList.toggle('active', !!state.live.parkedHold);
-    this.el.btnToggleMap.classList.toggle('active', state.settings.showAmbientMap !== false);
+    this.el.btnToggleMap.classList.toggle('active', mapOn);
+    if (this.updateZoomBtns) this.updateZoomBtns();
 
     this.el.viewDriving.classList.toggle('hidden', !simplify);
     this.el.viewStudio.classList.toggle('hidden', simplify);

@@ -1878,8 +1878,14 @@ export class SwiftScene3D {
       this.bodyMaterial.color.setHSL(hue, 0.72, state.toybox.wrap === 'contrast_roof' ? 0.62 : 0.44);
     }
 
-    // 5. Smoothly slide the Swift horizontally (panel open/closed) AND vertically (clear of Trips card!)
-    const targetShiftX = state.ui.panelCollapsed ? 0.0 : isDriving ? 0.135 : 0.16;
+    // 5. Smoothly slide the Swift horizontally:
+    //    - Panel open: shift left to clear side menu
+    //    - Driving + Ambient Map ON (clean view): shift left to center cleanly in the LEFT 2/3 while Map takes RIGHT 1/3!
+    //    - Parked 360° (clean view) or Map OFF: dead center (0.0)!
+    const drivingMapSplit = state.ui.panelCollapsed && isDriving && state.settings.showAmbientMap !== false;
+    const targetShiftX = !state.ui.panelCollapsed
+      ? (isDriving ? 0.135 : 0.16)
+      : (drivingMapSplit ? 0.165 : 0.0);
     const tripsVisible = state.trips.showCard !== false;
     const targetShiftY = tripsVisible ? (isDriving ? 0.085 : 0.055) : 0.0;
     if (

@@ -4,7 +4,7 @@
 
 ---
 
-## Características principales (v2.12.2)
+## Características principales (v2.13.0)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
 - **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs Mali) y halo ambiental dinámico del color de tu carro.
@@ -17,11 +17,12 @@
   - **Silvines LED + Neblineros redondos** con haz suave en el piso (`☀ LED`).
   - **Stops traseros en cristal rubí ahumado con 2 intensidades:** cuartos traseros encendidos con `☀ LED`, y encendido fuerte + 3er stop LED del spoiler + reflejo rojo en el piso al frenar (detectado por acelerómetro sin giroscopio + respaldo GPS + efecto semáforo detenido en cola, o manualmente con `● Stops`).
 
-### 2. Mapa Ambiental Offline estilo Tesla v12
-- **Mapa oscuro minimalista sin bordes** (Esri *World Dark Gray Base*, solo trazos de calles, 0 API keys) difuminado suavemente en la esquina superior derecha cuando el menú está oculto: **compacto en la esquina en vista 360°** (para no tocar el Swift en tablet) y **expandido automáticamente en marcha**.
-- **Flechita azul con estela suave** que rota automáticamente según tu rumbo (*heading-up*) mientras avanzás.
-- **100% offline y 0% impacto en FPS:** renderizado en un `<canvas>` 2D liviano (sin WebGL extra). Desde **Sensores → Descargar zona** (con Wi-Fi en casa, ~2 MB) guardás ~26×26 km de calles alrededor de tu ubicación en un caché persistente (`swiftos-map-tiles-v2`) que no se borra al actualizar SwiftOS.
-- Botón discreto de mapa junto a `P` para encenderlo o apagarlo cuando querás.
+### 2. Mapa Ambiental Offline estilo Tesla v12 + Brújula y Zoom
+- **Split automático en marcha (2/3 Swift + 1/3 Mapa):** al rodar con el menú oculto, el Swift, el carril y la tarjeta de viajes se deslizan suavemente al centro de los **2/3 izquierdos** mientras el **1/3 derecho completo** muestra el mapa oscuro fundido sin bordes duros. Al parquear (`P` / 360°), el Swift vuelve al centro y el mapa se contrae a la esquina superior derecha.
+- **Calles de alto contraste para luz de día:** calibrado ópticamente para mantener el negro profundo `#15171d` mientras las calles resaltan en gris plata brillante incluso bajo el sol del mediodía.
+- **Brújula minimalista y Zoom `+`/`−` 100% offline:** dial circular giratorio con aguja al Norte real y rumbo cardinal (`N`, `NE`, `E`, `SE`, `S`, `SO`, `O`, `NO`), más 3 niveles de zoom instantáneos (`Lejos z14`, `Normal z15`, `Cerca z15×1.55`) sin descargas adicionales.
+- **Flechita azul con estela suave** que rota automáticamente según tu rumbo (*heading-up*) y botón discreto para encenderlo o apagarlo.
+- **100% offline y 0% impacto en FPS:** renderizado en `<canvas>` 2D liviano (Esri *World Dark Gray Base*, 0 API keys). Desde **Sensores → Mapa offline → Descargar** (con Wi-Fi, ~2 MB) guardás ~26×26 km en un caché persistente (`swiftos-map-tiles-v2`) que no se borra al actualizar Swift OS.
 
 ### 3. Toybox y Menú Minimalista (Cero Scroll en Tablet)
 - **Toybox en 1 sola vista sin scroll:** 12 bolitas de pintura + color libre HEX + 4 acabados (**Brillo**, **Mate**, **Cromo**, **Tornasol**).

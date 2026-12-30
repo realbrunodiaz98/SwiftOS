@@ -154,6 +154,7 @@ function createDefaultPersisted() {
       mountCalibrated: false,
       odoCalibrationPct: 0, // -8% to +8% fine-tuning vs Suzuki Swift cluster
       showAmbientMap: true,
+      mapZoomLevel: 1, // 0 = Lejos (z14), 1 = Normal (z15), 2 = Cerca (z15 x1.55)
       lastLat: 14.580,
       lastLon: -90.575
     },

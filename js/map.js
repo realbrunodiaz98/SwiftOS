@@ -32,14 +32,24 @@ function lerpAngleDeg(current, target, alpha) {
   return (current + diff * alpha + 360) % 360;
 }
 
+const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+
+function headingToCardinal(deg) {
+  const norm = ((deg % 360) + 360) % 360;
+  return CARDINALS[Math.round(norm / 45) % 8];
+}
+
 export class AmbientMapController {
-  constructor(wrapEl, canvasEl) {
+  constructor(wrapEl, canvasEl, controlsEl, compassNeedleEl, compassDirEl) {
     this.wrapEl = wrapEl;
     this.canvas = canvasEl;
+    this.controlsEl = controlsEl;
+    this.compassNeedleEl = compassNeedleEl;
+    this.compassDirEl = compassDirEl;
     this.ctx = canvasEl ? canvasEl.getContext('2d', { alpha: false }) : null;
 
     this.tileMem = new Map(); // url -> { status: 'loading'|'ok'|'err', img }
-    this.maxMemTiles = 72;
+    this.maxMemTiles = 84;
 
     // Smoothly interpolated map camera state
     this.dispLat = state.settings.lastLat ?? DEFAULT_LAT;
@@ -54,9 +64,10 @@ export class AmbientMapController {
     this.needsRedraw = true;
     this.lastDrawTime = 0;
     this.downloading = false;
+    this.lastCardinal = '';
 
-    // Arrow focal pivot inside the corner canvas (matches expanded Tesla v12 corner map!)
-    this.pivotXFrac = 0.70;
+    // Arrow focal pivot inside the corner/split canvas
+    this.pivotXFrac = 0.72;
     this.pivotYFrac = 0.44;
 
     if (this.canvas && this.ctx) {
@@ -93,12 +104,37 @@ export class AmbientMapController {
     if (!this.wrapEl) return;
     const show = this.isVisible();
     this.wrapEl.classList.toggle('visible', show);
-    this.pivotXFrac = state.live.driving ? 0.70 : 0.72;
-    this.pivotYFrac = 0.44;
+    if (this.controlsEl) {
+      this.controlsEl.classList.toggle('visible', show);
+    }
+    // In driving 1/3 right split, place blue arrow slightly lower-center so lots of road ahead is visible!
+    this.pivotXFrac = state.live.driving ? 0.60 : 0.72;
+    this.pivotYFrac = state.live.driving ? 0.56 : 0.44;
     if (show) {
-      // Match canvas pixel buffer to compact (parked) vs expanded (driving) container cleanly!
       requestAnimationFrame(() => this.resize());
       this.needsRedraw = true;
+      this.updateCompassUI();
+    }
+  }
+
+  setZoomLevel(nextLevel) {
+    const clamped = Math.max(0, Math.min(2, nextLevel));
+    state.settings.mapZoomLevel = clamped;
+    this.needsRedraw = true;
+    return clamped;
+  }
+
+  updateCompassUI() {
+    if (this.compassNeedleEl) {
+      // Needle points toward true North as the heading-up map rotates!
+      this.compassNeedleEl.style.transform = `rotate(${(-this.dispHeading).toFixed(1)}deg)`;
+    }
+    if (this.compassDirEl) {
+      const card = headingToCardinal(this.dispHeading);
+      if (card !== this.lastCardinal) {
+        this.compassDirEl.textContent = card;
+        this.lastCardinal = card;
+      }
     }
   }
 
@@ -240,6 +276,7 @@ export class AmbientMapController {
     this.dispHeading = lerpAngleDeg(this.dispHeading, targetHeading, 0.14);
 
     this.draw();
+    this.updateCompassUI();
     this.lastDrawTime = now;
     this.needsRedraw = movingVisually || rotatingVisually;
   }
@@ -250,7 +287,11 @@ export class AmbientMapController {
     const H = this.cssH || 360;
     const pivotX = W * this.pivotXFrac;
     const pivotY = H * this.pivotYFrac;
-    const zoom = 15;
+
+    // 3 Offline-ready zoom levels: 0 = Lejos (z14), 1 = Normal (z15), 2 = Cerca (z15 x1.55)
+    const zoomLevel = state.settings.mapZoomLevel ?? 1;
+    const zoom = zoomLevel === 0 ? 14 : 15;
+    const scaleBoost = zoomLevel === 2 ? 1.55 : 1.0;
 
     // Clean dark cockpit background matching #15171d
     ctx.fillStyle = '#12141a';
@@ -264,14 +305,16 @@ export class AmbientMapController {
 
     ctx.save();
     ctx.translate(pivotX, pivotY);
+    if (scaleBoost !== 1.0) ctx.scale(scaleBoost, scaleBoost);
     // Rotate map heading-up (so the road ahead flows downward toward the blue arrow!)
     ctx.rotate((-this.dispHeading * Math.PI) / 180);
 
     // Draw subtle dark radar grid as fallback under tiles (looks sleek even outside downloaded zones!)
     this.drawSubtleFallbackGrid(ctx, fracX, fracY);
 
-    // Draw 3x3 (or 5x5 on wide) dark street tiles around current position
-    const radius = 2;
+    // Draw dark street tiles around current position (extra vertical coverage for full-height 1/3 split!)
+    const radius = state.live.driving ? 3 : 2;
+    const cullRadius = (Math.max(W, H) / scaleBoost) * 1.12;
     for (let dx = -radius; dx <= radius; dx++) {
       for (let dy = -radius; dy <= radius; dy++) {
         const tx = cxTile + dx;
@@ -279,19 +322,18 @@ export class AmbientMapController {
         const drawX = dx * TILE_SIZE - fracX;
         const drawY = dy * TILE_SIZE - fracY;
 
-        // Skip tiles clearly outside visible corner radius
-        if (Math.hypot(drawX + TILE_SIZE * 0.5, drawY + TILE_SIZE * 0.5) > Math.max(W, H) * 1.15) {
+        if (Math.hypot(drawX + TILE_SIZE * 0.5, drawY + TILE_SIZE * 0.5) > cullRadius) {
           continue;
         }
 
-        const tile15 = this.getTile(zoom, tx, ty);
-        if (tile15 && tile15.status === 'ok') {
-          ctx.drawImage(tile15.img, drawX, drawY, TILE_SIZE, TILE_SIZE);
-        } else {
+        const primaryTile = this.getTile(zoom, tx, ty);
+        if (primaryTile && primaryTile.status === 'ok') {
+          ctx.drawImage(primaryTile.img, drawX, drawY, TILE_SIZE, TILE_SIZE);
+        } else if (zoom === 15) {
           // Seamless Zoom-14 offline fallback (covers entire ~29x29 km Guatemala Metro area!)
           const ptx = Math.floor(tx / 2);
           const pty = Math.floor(ty / 2);
-          const tile14 = this.getTile(zoom - 1, ptx, pty);
+          const tile14 = this.getTile(14, ptx, pty);
           if (tile14 && tile14.status === 'ok') {
             const subX = (tx - ptx * 2) * (TILE_SIZE / 2);
             const subY = (ty - pty * 2) * (TILE_SIZE / 2);

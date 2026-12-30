@@ -56,12 +56,33 @@
       <section class="stage-pane" id="stage-pane">
         <div id="canvas-container" class="canvas-container"></div>
 
-        <!-- Feathered Ambient Offline Map (Tesla Model 3 v12 top-right corner fade) -->
+        <!-- Feathered Ambient Offline Map (Corner in 360° parked -> Full Right 1/3 Split in driving!) -->
         <div id="ambient-map-wrap" class="ambient-map-wrap" aria-hidden="true">
           <canvas id="ambient-map-canvas" class="ambient-map-canvas"></canvas>
           <svg class="ambient-map-arrow" viewBox="0 0 36 36" width="28" height="28">
             <path d="M18 3.5 L30.5 30.5 L18 24.5 L5.5 30.5 Z" fill="#3b82f6" stroke="#dbeafe" stroke-width="1.6" stroke-linejoin="round"/>
           </svg>
+        </div>
+
+        <!-- Crisp unmasked Compass + Offline Zoom +/- Controls on right edge of map -->
+        <div id="map-overlay-controls" class="map-overlay-controls">
+          <div class="compass-dial" title="Brújula (Norte real)">
+            <svg id="compass-needle" class="compass-needle" viewBox="0 0 44 44" width="44" height="44">
+              <circle cx="22" cy="22" r="19" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+              <!-- Red North pointer at top of ring -->
+              <polygon points="22,3 25.2,9.5 18.8,9.5" fill="#ef4444"/>
+              <!-- Subtle South tick at bottom -->
+              <line x1="22" y1="36.5" x2="22" y2="40" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-linecap="round"/>
+              <!-- Subtle E/W ticks -->
+              <line x1="36.5" y1="22" x2="40" y2="22" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="4" y1="22" x2="7.5" y2="22" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+            <span id="compass-dir" class="compass-dir">N</span>
+          </div>
+          <div class="map-zoom-stack">
+            <button id="btn-map-zoom-in" class="map-zoom-btn" title="Acercar mapa">+</button>
+            <button id="btn-map-zoom-out" class="map-zoom-btn" title="Alejar mapa">−</button>
+          </div>
         </div>
 
         <!-- Subtle top-left speed/gear overlay (optional speed) -->

@@ -21,7 +21,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const scene3d = new SwiftScene3D(canvasContainer);
   const ambientMap = new AmbientMapController(
     document.getElementById('ambient-map-wrap'),
-    document.getElementById('ambient-map-canvas')
+    document.getElementById('ambient-map-canvas'),
+    document.getElementById('map-overlay-controls'),
+    document.getElementById('compass-needle'),
+    document.getElementById('compass-dir')
   );
   const sensors = new SensorController();
   const obd = new OBDBLEController();

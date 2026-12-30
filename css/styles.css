@@ -229,7 +229,7 @@ html, body {
   cursor: default;
 }
 
-/* Feathered Ambient Corner Map (Adaptive: compact corner in 360° parked -> expanded in driving mode!) */
+/* Feathered Ambient Map: compact corner in 360° parked -> Full Right 1/3 Split in driving! */
 .ambient-map-wrap {
   position: absolute;
   top: 0;
@@ -240,27 +240,28 @@ html, body {
   z-index: 6;
   opacity: 0;
   transition: opacity 0.4s ease;
-  -webkit-mask-image: radial-gradient(ellipse 90% 90% at 90% 14%, rgba(0, 0, 0, 1) 20%, rgba(0, 0, 0, 0.68) 48%, rgba(0, 0, 0, 0) 82%);
-  mask-image: radial-gradient(ellipse 90% 90% at 90% 14%, rgba(0, 0, 0, 1) 20%, rgba(0, 0, 0, 0.68) 48%, rgba(0, 0, 0, 0) 82%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 90% at 90% 14%, rgba(0, 0, 0, 1) 24%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0) 84%);
+  mask-image: radial-gradient(ellipse 90% 90% at 90% 14%, rgba(0, 0, 0, 1) 24%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0) 84%);
 }
 
-/* Expanded immersive map when driving (Swift sits cleanly centered in its lane!) */
+/* Driving Mode: Tesla 2/3 Car+Lane (left) + 1/3 Seamless Full-Height Map (right)! */
 .mode-driving .ambient-map-wrap {
-  width: min(58vw, 680px);
-  height: min(74vh, 580px);
-  -webkit-mask-image: radial-gradient(ellipse 94% 92% at 84% 20%, rgba(0, 0, 0, 1) 30%, rgba(0, 0, 0, 0.72) 60%, rgba(0, 0, 0, 0) 90%);
-  mask-image: radial-gradient(ellipse 94% 92% at 84% 20%, rgba(0, 0, 0, 1) 30%, rgba(0, 0, 0, 0.72) 60%, rgba(0, 0, 0, 0) 90%);
+  width: min(44vw, 560px);
+  height: 100%;
+  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 1) 54%, rgba(0, 0, 0, 0.76) 74%, rgba(0, 0, 0, 0) 98%);
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 1) 54%, rgba(0, 0, 0, 0.76) 74%, rgba(0, 0, 0, 0) 98%);
 }
 
 .ambient-map-wrap.visible {
-  opacity: 0.94;
+  opacity: 0.96;
 }
 
+/* High-contrast sunlight tuning: keeps land obsidian #141414 while making street lines bright crisp silver! */
 .ambient-map-canvas {
   width: 100%;
   height: 100%;
   display: block;
-  filter: brightness(0.62) contrast(1.48) saturate(0.2);
+  filter: brightness(1.24) contrast(2.10) saturate(0.15);
 }
 
 .ambient-map-arrow {
@@ -268,13 +269,100 @@ html, body {
   left: 72%;
   top: 44%;
   transform: translate(-50%, -50%);
-  filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.85));
+  filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.92));
   pointer-events: none;
 }
 
 .mode-driving .ambient-map-arrow {
-  left: 70%;
-  top: 44%;
+  left: 60%;
+  top: 56%;
+}
+
+/* Crisp unmasked Compass + Zoom +/- Controls floating cleanly on the right edge */
+.map-overlay-controls {
+  position: absolute;
+  top: 56px;
+  right: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 16;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.map-overlay-controls.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.compass-dial {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(16, 20, 29, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.compass-needle {
+  position: absolute;
+  inset: 1px;
+  transition: transform 0.12s linear;
+}
+
+.compass-dir {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f1f5f9;
+  z-index: 2;
+}
+
+.map-zoom-stack {
+  display: flex;
+  flex-direction: column;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(16, 20, 29, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.map-zoom-btn {
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, opacity 0.14s ease;
+}
+
+.map-zoom-btn:first-child {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.map-zoom-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.map-zoom-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
 }
 
 .stage-hud-top {
@@ -409,6 +497,13 @@ html, body {
   left: 50%;
   transform: translateX(-50%);
   width: min(720px, calc(100% - 48px));
+}
+
+/* In driving 2/3-1/3 split with Map ON, keep Trips card neatly centered under the Swift on the left 2/3! */
+.panel-collapsed.mode-driving.map-active .trip-card {
+  left: 33.5%;
+  transform: translateX(-50%);
+  width: min(590px, calc(62% - 28px));
 }
 
 .trip-col {
