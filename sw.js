@@ -1,5 +1,5 @@
-const CACHE_NAME = 'swiftos-v2.11.0';
-const MAP_CACHE_NAME = 'swiftos-map-tiles-v1';
+const CACHE_NAME = 'swiftos-v2.11.1';
+const MAP_CACHE_NAME = 'swiftos-map-tiles-v2';
 
 const LOCAL_ASSETS = [
   './',
@@ -61,8 +61,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Offline Map Tiles (CartoDB Dark Matter no-labels): Cache-First, persistent across updates
-  if (url.hostname.endsWith('basemaps.cartocdn.com')) {
+  // Offline Map Tiles (Esri World Dark Gray Base — 100% free, zero API key): Cache-First, persistent across updates
+  if (url.hostname.endsWith('arcgisonline.com')) {
     event.respondWith(
       caches.open(MAP_CACHE_NAME).then((cache) =>
         cache.match(event.request).then((cached) => {

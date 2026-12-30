@@ -2,8 +2,8 @@
 // Zero WebGL, zero external libraries, zero backdrop-filter -> 60 FPS untouched on Celero 5G Tab!
 import { state } from './state.js';
 
-export const MAP_CACHE_NAME = 'swiftos-map-tiles-v1';
-const TILE_HOST = 'https://a.basemaps.cartocdn.com/dark_nolabels';
+export const MAP_CACHE_NAME = 'swiftos-map-tiles-v2';
+const TILE_HOST = 'https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile';
 const TILE_SIZE = 256;
 
 // Default center: Guatemala Metro (Villa Nueva / San Cristóbal / Mixco / Ciudad de Guatemala)
@@ -23,7 +23,8 @@ function tileUrl(z, x, y) {
   const n = Math.pow(2, z);
   const wx = ((x % n) + n) % n;
   if (y < 0 || y >= n) return null;
-  return `${TILE_HOST}/${z}/${wx}/${y}.png`;
+  // Esri ArcGIS tile schema uses {z}/{y}/{x}
+  return `${TILE_HOST}/${z}/${y}/${wx}`;
 }
 
 function lerpAngleDeg(current, target, alpha) {
@@ -101,20 +102,23 @@ export class AmbientMapController {
     const lat = state.live.lat;
     const lon = state.live.lon;
     if (lat !== null && lon !== null && !Number.isNaN(lat) && !Number.isNaN(lon)) {
-      // Snap instantly on first real fix instead of flying across the map
-      if (Math.abs(lat - this.dispLat) > 0.05 || Math.abs(lon - this.dispLon) > 0.05) {
+      // Snap cleanly & reset trail on teleport/start jumps (> ~250m, e.g. switching to DEMO)
+      if (Math.abs(lat - this.dispLat) > 0.0025 || Math.abs(lon - this.dispLon) > 0.0025) {
         this.dispLat = lat;
         this.dispLon = lon;
         this.trail = [];
+        this.lastTrailLat = lat;
+        this.lastTrailLon = lon;
       }
 
-      // Append to subtle blue breadcrumb trail every ~12m while moving
-      if (
-        this.lastTrailLat === null ||
-        Math.hypot(lat - this.lastTrailLat, lon - this.lastTrailLon) > 0.00011
-      ) {
+      // Append to subtle blue breadcrumb trail every ~14m while moving smoothly
+      const stepDeg = this.lastTrailLat === null ? 0 : Math.hypot(lat - this.lastTrailLat, lon - this.lastTrailLon);
+      if (this.lastTrailLat === null) {
+        this.lastTrailLat = lat;
+        this.lastTrailLon = lon;
+      } else if (stepDeg > 0.00013 && stepDeg < 0.0025) {
         this.trail.push({ lat, lon });
-        if (this.trail.length > 28) this.trail.shift();
+        if (this.trail.length > 22) this.trail.shift();
         this.lastTrailLat = lat;
         this.lastTrailLon = lon;
       }
