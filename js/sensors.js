@@ -40,10 +40,17 @@ export class SensorController {
     this.gpsAccelerating = false;
     this.wasRollingBeforeStop = false;
 
-    // Dedicated distance anchor (never drops slow traffic crawl steps!)
+    // Dedicated distance anchor (counts real driving + slow traffic, blocks indoor GPS drift!)
     this.anchorLat = null;
     this.anchorLon = null;
+    this.anchorAlt = null;
     this.anchorTime = 0;
+
+    // Pre-rollout position so the initial 0->5 km/h acceleration meters aren't lost
+    this.preMoveLat = null;
+    this.preMoveLon = null;
+    this.preMoveAlt = null;
+    this.preMoveTime = 0;
 
     // GPS altitude slope reference (works even on tablets without gyro or before calibration!)
     this.slopeRefAlt = null;
@@ -52,6 +59,7 @@ export class SensorController {
     this.lastPersistTime = 0;
     this.brakeHoldUntil = 0;
     this.tripClockTimer = null;
+    this.lastClockTickMs = 0;
   }
 
   start() {
@@ -59,27 +67,55 @@ export class SensorController {
     this.initMotionAndOrientation();
     this.requestWakeLock();
 
-    // Keep Current Drive elapsed timer accurate during traffic stops
+    // Increment Current Drive elapsed timer ONLY while actively driving (never ticks on desk or in Park!)
+    this.lastClockTickMs = Date.now();
     this.tripClockTimer = setInterval(() => {
-      if (state.live.simulating) return;
-      const startTs = state.trips.currentDriveStartTs;
-      const lastMove = state.trips.lastMovementTs;
       const nowMs = Date.now();
-      // Tick time while actively driving or paused briefly in traffic (< 3 min since last movement)
-      if (startTs && lastMove && (state.live.driving || (nowMs - lastMove) < 180000)) {
-        const nextSec = Math.max(state.trips.currentDriveSec || 0, Math.floor((nowMs - startTs) / 1000));
-        if (nextSec !== state.trips.currentDriveSec) {
-          state.trips.currentDriveSec = nextSec;
-          notify('trips');
-        }
+      const dtSec = Math.min(10, Math.max(0, (nowMs - this.lastClockTickMs) / 1000));
+      this.lastClockTickMs = nowMs;
+
+      if (state.live.simulating || !state.live.driving || state.live.parkedHold) return;
+      if (dtSec > 0) {
+        state.trips.currentDriveSec = (state.trips.currentDriveSec || 0) + dtSec;
+        notify('trips');
       }
-    }, 5000);
+    }, 2000);
 
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         this.requestWakeLock();
       }
     });
+  }
+
+  // Manual "P" (Parking) button — forces parked mode immediately until speed cleanly exceeds 5 km/h
+  togglePark() {
+    if (state.live.simulating) {
+      this.stopSimulation();
+    }
+
+    if (state.live.driving || !state.live.parkedHold) {
+      state.live.parkedHold = true;
+      state.live.driving = false;
+      state.live.speedKmh = 0;
+      state.live.braking = false;
+      state.live.menuUnlockedWhileDriving = false;
+      this.wasRollingBeforeStop = false;
+      this.movingSince = null;
+      this.stoppedSince = null;
+      this.brakeHoldUntil = 0;
+      this.anchorLat = null;
+      this.anchorLon = null;
+      this.anchorAlt = null;
+      savePersisted();
+      notify('mode');
+      notify('live');
+      return true; // now in P
+    } else {
+      state.live.parkedHold = false;
+      notify('mode');
+      return false; // P released
+    }
   }
 
   async requestWakeLock() {
@@ -117,63 +153,123 @@ export class SensorController {
           state.live.altitudeM = Math.round(coords.altitude);
         }
 
-        // Convert m/s -> km/h and suppress only true stationary jitter (< 1.5 km/h)
-        let speedKmh = coords.speed !== null && coords.speed >= 0 ? coords.speed * 3.6 : 0;
-        if (speedKmh < 1.5) speedKmh = 0;
+        // Raw Doppler speed from GPS chip (m/s -> km/h). Suppress stationary drift (< 2.0 km/h).
+        const hasDopplerSpeed = coords.speed !== null && !Number.isNaN(coords.speed) && coords.speed >= 0;
+        let speedKmh = hasDopplerSpeed ? coords.speed * 3.6 : 0;
+        if (speedKmh < 2.0) speedKmh = 0;
 
-        // Traffic-resilient distance accumulation using a persistent anchor
-        // (Small steps in slow traffic accumulate until crossing minMoveM instead of being discarded!)
-        let steppedDistM = 0;
-        if (this.anchorLat === null || this.anchorLon === null) {
-          if (acc <= 45) {
+        // If GPS accuracy is poor (e.g. indoors > 35m), reject low-speed phantom spikes
+        if (acc > 35 && speedKmh < 12) {
+          speedKmh = 0;
+        }
+
+        // Update STOPPED/PARKED <-> DRIVING state FIRST (requires >= 5 km/h sustained for 1.2s to start!)
+        const wasDriving = state.live.driving;
+        this.updateDrivingState(speedKmh, acc, now);
+
+        // If we just transitioned into EN MARCHA, check for auto-new-drive & anchor cleanly
+        if (!wasDriving && state.live.driving) {
+          const startedNew = autoCheckNewDrive(nowWall);
+          if (startedNew) {
+            savePersisted();
+            notify('new_trip');
+          }
+          // Anchor from pre-move fix if recent & accurate so rollout meters aren't lost
+          if (this.preMoveLat !== null && (now - this.preMoveTime) < 6000 && acc <= 25) {
+            this.anchorLat = this.preMoveLat;
+            this.anchorLon = this.preMoveLon;
+            this.anchorAlt = this.preMoveAlt;
+            this.anchorTime = this.preMoveTime;
+          } else {
             this.anchorLat = coords.latitude;
             this.anchorLon = coords.longitude;
+            this.anchorAlt = hasAlt ? coords.altitude : null;
+            this.anchorTime = now;
+          }
+        }
+
+        // Save pre-move fix while parked so when we cross 5 km/h we have a clean starting point
+        if (!state.live.driving) {
+          if (acc <= 25 && speedKmh < 3) {
+            this.preMoveLat = coords.latitude;
+            this.preMoveLon = coords.longitude;
+            this.preMoveAlt = hasAlt ? coords.altitude : null;
+            this.preMoveTime = now;
+          }
+          // Parked / indoor guard: NEVER accumulate distance or phantom speed below 5 km/h while stopped/in P!
+          const shownSpeed = state.live.parkedHold ? 0 : (speedKmh >= 5 ? Math.round(speedKmh) : 0);
+          state.live.speedKmh = (state.obd.status === 'connected' && state.obd.ecuSpeedKmh !== null)
+            ? state.obd.ecuSpeedKmh
+            : shownSpeed;
+          this.lastGpsSpeed = speedKmh;
+          this.lastGpsTime = now;
+          this.refreshBrakeState(now);
+          notify('live');
+          return;
+        }
+
+        // === ACTIVE DRIVING MODE: High-Precision 3D + Doppler-Verified Odometry ===
+        let steppedDistM = 0;
+        if (this.anchorLat === null || this.anchorLon === null) {
+          if (acc <= 35) {
+            this.anchorLat = coords.latitude;
+            this.anchorLon = coords.longitude;
+            this.anchorAlt = hasAlt ? coords.altitude : null;
             this.anchorTime = now;
           }
         } else {
           const dtAnchorSec = Math.max(0.2, (now - this.anchorTime) / 1000);
-          if (dtAnchorSec > 60) {
-            // Re-anchor cleanly after long tunnel / GPS signal loss
-            if (acc <= 45) {
+          if (dtAnchorSec > 45) {
+            if (acc <= 35) {
               this.anchorLat = coords.latitude;
               this.anchorLon = coords.longitude;
+              this.anchorAlt = hasAlt ? coords.altitude : null;
               this.anchorTime = now;
             }
-          } else if (acc <= 45) {
-            const distKm = haversineKm(this.anchorLat, this.anchorLon, coords.latitude, coords.longitude);
-            const distM = distKm * 1000;
-            // Adaptive noise threshold: tight while rolling, slightly wider when Doppler speed is 0
-            const minMoveM = speedKmh >= 2.2 ? 2.0 : Math.max(6.0, acc * 0.45);
-            // Sanity cap (< 65 m/s = 234 km/h) to reject GPS teleport glitches
-            if (distM >= minMoveM && distM < dtAnchorSec * 65) {
-              steppedDistM = distM;
-              // If creeping in heavy traffic and GPS Doppler reported 0, infer real crawl speed
-              if (speedKmh < 1.5) {
-                const inferredKmh = (distM / dtAnchorSec) * 3.6;
-                if (inferredKmh >= 1.8 && inferredKmh <= 25) {
+          } else if (acc <= 35) {
+            const dist2DKm = haversineKm(this.anchorLat, this.anchorLon, coords.latitude, coords.longitude);
+            const dist2DM = dist2DKm * 1000;
+
+            // 3D slope-corrected distance (accounts for steep Guatemalan hills like San Cristóbal!)
+            let dAlt = 0;
+            if (hasAlt && this.anchorAlt !== null) {
+              const rawDAlt = coords.altitude - this.anchorAlt;
+              if (Math.abs(rawDAlt) < 25) dAlt = rawDAlt;
+            }
+            let dist3DM = Math.hypot(dist2DM, dAlt);
+
+            // Adaptive noise gate: tight when rolling, strict when Doppler reads 0 (traffic creep)
+            const minMoveM = speedKmh >= 3.0 ? 3.0 : Math.max(8.0, acc * 0.65);
+
+            // Sanity cap (< 65 m/s) to reject GPS teleport glitches
+            if (dist3DM >= minMoveM && dist3DM < dtAnchorSec * 65) {
+              // Cross-check against Doppler velocity when rolling cleanly to suppress lateral GPS zigzag inflation
+              if (hasDopplerSpeed && speedKmh >= 5 && dtAnchorSec <= 4.0) {
+                const avgSpeedMs = ((speedKmh + Math.max(speedKmh * 0.5, this.lastGpsSpeed)) / 2) / 3.6;
+                const dopplerM = avgSpeedMs * dtAnchorSec;
+                // If position jumped noticeably farther than Doppler velocity allows, blend toward Doppler
+                if (dopplerM > 2 && dist3DM > dopplerM * 1.28 + 3) {
+                  dist3DM = dopplerM * 0.75 + dist3DM * 0.25;
+                }
+              }
+
+              steppedDistM = dist3DM;
+              if (speedKmh < 2.0 && acc <= 22) {
+                const inferredKmh = (dist3DM / dtAnchorSec) * 3.6;
+                if (inferredKmh >= 2.0 && inferredKmh <= 22) {
                   speedKmh = inferredKmh;
                 }
               }
 
-              // Auto-detect new trip if parked > 15 min before this movement!
-              const startedNew = autoCheckNewDrive(nowWall);
-              addDrivenDistanceKm(distKm, 0, true);
-              if (state.trips.currentDriveStartTs) {
-                state.trips.currentDriveSec = Math.max(
-                  state.trips.currentDriveSec || 0,
-                  Math.floor((nowWall - state.trips.currentDriveStartTs) / 1000)
-                );
-              }
+              state.trips.lastMovementTs = nowWall;
+              addDrivenDistanceKm(dist3DM / 1000, 0, true);
 
               this.anchorLat = coords.latitude;
               this.anchorLon = coords.longitude;
+              this.anchorAlt = hasAlt ? coords.altitude : null;
               this.anchorTime = now;
 
-              if (startedNew) {
-                savePersisted();
-                this.lastPersistTime = now;
-                notify('new_trip');
-              } else if (now - this.lastPersistTime > 6000) {
+              if (now - this.lastPersistTime > 6000) {
                 savePersisted();
                 this.lastPersistTime = now;
               }
@@ -182,13 +278,8 @@ export class SensorController {
           }
         }
 
-        // Also update lastMovementTs if rolling cleanly even before next anchor step
-        if (speedKmh >= 2.2) {
-          const startedNew = autoCheckNewDrive(nowWall);
-          if (startedNew) {
-            savePersisted();
-            notify('new_trip');
-          }
+        if (speedKmh >= 2.5) {
+          state.trips.lastMovementTs = nowWall;
         }
 
         // GPS Altitude-based Road Slope (%) — works even without gyroscope or manual mount calibration!
@@ -251,7 +342,6 @@ export class SensorController {
           state.live.speedKmh = Math.round(speedKmh);
         }
 
-        this.updateDrivingState(speedKmh, now);
         this.refreshBrakeState(now);
         notify('live');
       },
@@ -400,17 +490,19 @@ export class SensorController {
     notify('all');
   }
 
-  updateDrivingState(speedKmh, now) {
-    // Enter EN MARCHA as soon as real movement begins (> ~2 km/h, 600ms debounce)
-    if (speedKmh >= 2) {
+  updateDrivingState(speedKmh, acc, now) {
+    // Enter EN MARCHA cleanly only when truly rolling >= 5 km/h for 1.2s with decent GPS fix
+    // (Prevents indoor/desk GPS wander from ever triggering fake driving or phantom km!)
+    if (speedKmh >= 5 && acc <= 35) {
       this.stoppedSince = null;
       if (!this.movingSince) this.movingSince = now;
-      if (!state.live.driving && now - this.movingSince >= 600) {
+      if (!state.live.driving && now - this.movingSince >= 1200) {
         state.live.driving = true;
+        state.live.parkedHold = false;
         state.live.menuUnlockedWhileDriving = false;
         notify('mode');
       }
-    } else if (speedKmh < 1.5) {
+    } else if (speedKmh < 2.0) {
       this.movingSince = null;
       if (!this.stoppedSince) this.stoppedSince = now;
       // Traffic-friendly grace window: stay in EN MARCHA during traffic/red lights (return to DETENIDO after 45s stopped)
@@ -418,7 +510,15 @@ export class SensorController {
         state.live.driving = false;
         this.wasRollingBeforeStop = false;
         state.live.menuUnlockedWhileDriving = false;
+        savePersisted();
         notify('mode');
+      }
+    } else {
+      // Between 2 and 5 km/h: if already driving (traffic crawl), don't reset stopped timer; if parked, don't start driving!
+      if (!state.live.driving) {
+        this.movingSince = null;
+      } else {
+        this.stoppedSince = null;
       }
     }
   }
@@ -436,6 +536,7 @@ export class SensorController {
   startSimulation() {
     if (this.simTimer) clearInterval(this.simTimer);
     state.live.simulating = true;
+    state.live.parkedHold = false;
     state.live.gpsActive = true;
     state.live.gpsAccuracyM = 4;
     state.obd.status = 'simulated';
@@ -502,8 +603,8 @@ export class SensorController {
       state.live.accelLonG = braking ? 0.24 : speed > 5 ? -0.06 : 0;
       state.live.pitchDeg = Number((Math.atan(slope / 100) * 180 / Math.PI).toFixed(1));
 
-      // Drive/Stopped mode switching during simulation (from 2 km/h, matching real driving!)
-      const shouldDrive = speed >= 2;
+      // Drive/Stopped mode switching during simulation (matches 5 km/h real threshold!)
+      const shouldDrive = speed >= 5;
       if (shouldDrive !== state.live.driving) {
         state.live.driving = shouldDrive;
         if (shouldDrive) state.live.menuUnlockedWhileDriving = false;

@@ -138,7 +138,8 @@ function createDefaultPersisted() {
       brakeSensitivity: 3, // 1 (low) to 5 (high)
       pitchOffsetDeg: 0,
       accelLonOffset: 0,
-      mountCalibrated: false
+      mountCalibrated: false,
+      odoCalibrationPct: 0 // -8% to +8% fine-tuning vs Suzuki Swift cluster
     },
     maintenance: {
       odometerKm: 115200,
@@ -200,6 +201,7 @@ export const state = {
     braking: false,
     manualBrakeTest: false,
     driving: false,
+    parkedHold: false,
     menuUnlockedWhileDriving: false,
     simulating: false,
     wakeLockActive: false
@@ -259,14 +261,44 @@ export function savePersisted() {
 
 export function addDrivenDistanceKm(deltaKm, deltaSec = 0, persistOdometer = true) {
   if (!deltaKm || deltaKm <= 0) return;
-  state.trips.currentDriveKm = Number(((state.trips.currentDriveKm || 0) + deltaKm).toFixed(3));
-  state.trips.tripBKm = Number(((state.trips.tripBKm || 0) + deltaKm).toFixed(3));
+  const calFactor = persistOdometer ? (1 + (state.settings.odoCalibrationPct || 0) / 100) : 1;
+  const adjKm = deltaKm * calFactor;
+  state.trips.currentDriveKm = Number(((state.trips.currentDriveKm || 0) + adjKm).toFixed(3));
+  state.trips.tripBKm = Number(((state.trips.tripBKm || 0) + adjKm).toFixed(3));
   if (deltaSec > 0) {
     state.trips.currentDriveSec = (state.trips.currentDriveSec || 0) + deltaSec;
   }
   if (persistOdometer) {
-    state.maintenance.odometerKm = Number(((state.maintenance.odometerKm || 0) + deltaKm).toFixed(2));
+    state.maintenance.odometerKm = Number(((state.maintenance.odometerKm || 0) + adjKm).toFixed(2));
   }
+}
+
+export function adjustOdometerAndCalibrate(newOdoKm) {
+  const targetOdo = Number(newOdoKm);
+  if (Number.isNaN(targetOdo) || targetOdo < 0) return { ok: false };
+
+  const prevOdo = state.maintenance.odometerKm || 0;
+  const diffKm = targetOdo - prevOdo;
+  const driveKm = state.trips.currentDriveKm || 0;
+  let calibratedPct = null;
+
+  // Auto-calibrate GPS-to-cluster factor when correcting a realistic drift (<= 12%) after a real trip (>= 4 km)
+  if (driveKm >= 4 && Math.abs(diffKm) >= 0.3 && Math.abs(diffKm) / driveKm <= 0.12) {
+    const oldPct = state.settings.odoCalibrationPct || 0;
+    const oldFactor = 1 + oldPct / 100;
+    const rawGpsKm = driveKm / oldFactor;
+    const trueDriveKm = driveKm + diffKm;
+    const suggestedPct = ((trueDriveKm / rawGpsKm) - 1) * 100;
+    const blended = oldPct === 0 ? suggestedPct : (oldPct * 0.4 + suggestedPct * 0.6);
+    const snapped = Math.max(-8, Math.min(8, Math.round(blended * 2) / 2));
+    state.settings.odoCalibrationPct = snapped;
+    calibratedPct = snapped;
+  }
+
+  state.maintenance.odometerKm = Math.round(targetOdo);
+  savePersisted();
+  notify('all');
+  return { ok: true, calibratedPct };
 }
 
 export function logFuelUp(odometerKm, gallons) {

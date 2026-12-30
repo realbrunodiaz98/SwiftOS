@@ -12,6 +12,7 @@ import {
   notify,
   computeK12BHealth,
   logFuelUp,
+  adjustOdometerAndCalibrate,
   resetTrip,
   exportBackupJson,
   importBackupJson
@@ -46,6 +47,7 @@ export class UIController {
       simChipText: document.getElementById('sim-chip-text'),
       btnTogglePanel: document.getElementById('btn-toggle-panel'),
       panelToggleText: document.getElementById('panel-toggle-text'),
+      btnParkToggle: document.getElementById('btn-park-toggle'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
 
       hudSpeedBlock: document.getElementById('hud-speed-block'),
@@ -134,6 +136,8 @@ export class UIController {
       sysGpsAcc: document.getElementById('sys-gps-acc'),
       brakeSensSlider: document.getElementById('brake-sens-slider'),
       brakeSensVal: document.getElementById('brake-sens-val'),
+      odoCalSlider: document.getElementById('odo-cal-slider'),
+      odoCalVal: document.getElementById('odo-cal-val'),
       toggleSpeed: document.getElementById('toggle-speed'),
       toggleAutoSimplify: document.getElementById('toggle-autosimplify'),
       wakelockBadge: document.getElementById('wakelock-badge'),
@@ -213,6 +217,16 @@ export class UIController {
       this.renderMode();
     });
 
+    // Manual "P" (Parking) button — locks parked view until > 5 km/h
+    this.el.btnParkToggle.addEventListener('click', () => {
+      const nowParked = this.sensors.togglePark();
+      this.showToast(
+        nowParked
+          ? 'En Parking (P) · Retomará al superar 5 km/h'
+          : 'Parking (P) liberado'
+      );
+    });
+
     // Toggle Tesla Trips secondary card visibility
     this.el.btnToggleTrips.addEventListener('click', () => {
       state.trips.showCard = !state.trips.showCard;
@@ -248,16 +262,16 @@ export class UIController {
     });
 
     this.el.btnSaveOdo.addEventListener('click', () => {
-      const val = parseFloat(this.el.modalOdoAdjust.value);
-      if (Number.isNaN(val) || val < 0) {
+      const res = adjustOdometerAndCalibrate(this.el.modalOdoAdjust.value);
+      if (!res.ok) {
         this.showToast('Odómetro inválido');
         return;
       }
-      state.maintenance.odometerKm = Math.round(val);
-      savePersisted();
-      notify('all');
       closeTripModal();
-      this.showToast(`Odómetro ajustado a ${state.maintenance.odometerKm.toLocaleString()} km`);
+      const calNote = res.calibratedPct !== null
+        ? ` · GPS calibrado (${res.calibratedPct > 0 ? '+' : ''}${res.calibratedPct.toFixed(1)}%)`
+        : '';
+      this.showToast(`Odómetro: ${state.maintenance.odometerKm.toLocaleString('es-GT')} km${calNote}`);
     });
 
     this.el.btnResetCurrentDrive.addEventListener('click', () => {
@@ -499,6 +513,13 @@ export class UIController {
       this.renderSystem();
     });
 
+    // Odometer GPS calibration slider (-8% .. +8%)
+    this.el.odoCalSlider.addEventListener('input', (e) => {
+      state.settings.odoCalibrationPct = parseFloat(e.target.value);
+      savePersisted();
+      this.renderSystem();
+    });
+
     // Settings toggles
     this.el.toggleSpeed.addEventListener('change', (e) => {
       state.settings.showSpeedometer = e.target.checked;
@@ -612,6 +633,7 @@ export class UIController {
 
     this.el.btnTogglePanel.classList.toggle('active', collapsed);
     this.el.panelToggleText.textContent = collapsed ? '☰ Menú' : '✕ Menú';
+    this.el.btnParkToggle.classList.toggle('active', !!state.live.parkedHold);
 
     this.el.viewDriving.classList.toggle('hidden', !simplify);
     this.el.viewStudio.classList.toggle('hidden', simplify);
@@ -822,6 +844,11 @@ export class UIController {
   renderSystem() {
     this.el.brakeSensSlider.value = state.settings.brakeSensitivity;
     this.el.brakeSensVal.textContent = SENS_LABELS[state.settings.brakeSensitivity] || 'Media';
+    const calPct = state.settings.odoCalibrationPct || 0;
+    this.el.odoCalSlider.value = calPct;
+    this.el.odoCalVal.textContent = calPct === 0
+      ? '0.0% (GPS directo)'
+      : `${calPct > 0 ? '+' : ''}${calPct.toFixed(1)}%`;
     this.el.toggleSpeed.checked = state.settings.showSpeedometer;
     this.el.toggleAutoSimplify.checked = state.settings.autoSimplify;
     this.el.wakelockBadge.textContent = state.live.wakeLockActive ? 'Activo' : 'En espera';

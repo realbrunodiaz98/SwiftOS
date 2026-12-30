@@ -97,6 +97,9 @@
             <button id="btn-toggle-panel" class="ghost-btn ghost-primary" title="Mostrar u ocultar menú lateral">
               <span id="panel-toggle-text">✕ Menú</span>
             </button>
+            <button id="btn-park-toggle" class="ghost-btn ghost-park" title="Poner en Parking (P) hasta volver a superar 5 km/h">
+              P
+            </button>
           </div>
           <div class="stage-quick-btns">
             <button id="btn-toggle-trips" class="ghost-btn active" title="Mostrar/Ocultar tarjeta de viajes">
@@ -372,6 +375,10 @@
                 <label for="brake-sens-slider">Sensibilidad de Stops al frenar: <strong id="brake-sens-val">Media</strong></label>
                 <input id="brake-sens-slider" type="range" min="1" max="5" step="1" value="3">
               </div>
+              <div class="slider-row">
+                <label for="odo-cal-slider">Calibración odómetro vs tablero: <strong id="odo-cal-val">0.0%</strong></label>
+                <input id="odo-cal-slider" type="range" min="-8" max="8" step="0.5" value="0">
+              </div>
             </div>
 
             <div class="card sys-card">
@@ -389,7 +396,7 @@
               <div class="toggle-row">
                 <div>
                   <div class="obd-title">Auto-simplificar al rodar</div>
-                  <div class="obd-sub">Pasa a vista limpia al empezar a rodar y vuelve al menú tras 45 s detenido</div>
+                  <div class="obd-sub">Pasa a vista limpia al superar 5 km/h y vuelve al menú tras 45 s detenido</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="toggle-autosimplify" checked>
