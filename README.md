@@ -4,7 +4,7 @@
 
 ---
 
-## Características principales (v2.12.1)
+## Características principales (v2.12.2)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
 - **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs Mali) y halo ambiental dinámico del color de tu carro.
