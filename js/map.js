@@ -46,13 +46,18 @@ export class AmbientMapController {
     this.dispLon = state.settings.lastLon ?? DEFAULT_LON;
     this.dispHeading = 0;
 
+    // Clean fading blue breadcrumb trail behind the arrow (zero FPS impact!)
+    this.trail = [];
+    this.lastTrailLat = null;
+    this.lastTrailLon = null;
+
     this.needsRedraw = true;
     this.lastDrawTime = 0;
     this.downloading = false;
 
-    // Arrow focal pivot inside the corner canvas (matches Tesla v12 top-right fade!)
-    this.pivotXFrac = 0.68;
-    this.pivotYFrac = 0.48;
+    // Arrow focal pivot inside the corner canvas (matches expanded Tesla v12 corner map!)
+    this.pivotXFrac = 0.70;
+    this.pivotYFrac = 0.44;
 
     if (this.canvas && this.ctx) {
       this.resize();
@@ -97,10 +102,27 @@ export class AmbientMapController {
     const lat = state.live.lat;
     const lon = state.live.lon;
     if (lat !== null && lon !== null && !Number.isNaN(lat) && !Number.isNaN(lon)) {
-      // Snap cleanly on large jumps (> ~250m, e.g. switching DEMO on/off)
-      if (Math.abs(lat - this.dispLat) > 0.0025 || Math.abs(lon - this.dispLon) > 0.0025) {
+      // Snap cleanly & reset trail on large jumps (> ~220m, e.g. switching DEMO on/off)
+      if (Math.abs(lat - this.dispLat) > 0.002 || Math.abs(lon - this.dispLon) > 0.002) {
         this.dispLat = lat;
         this.dispLon = lon;
+        this.trail = [];
+        this.lastTrailLat = lat;
+        this.lastTrailLon = lon;
+      }
+
+      // Append smoothly to blue breadcrumb trail behind the arrow while actually moving
+      if (state.live.driving || state.live.simulating) {
+        const stepDeg = this.lastTrailLat === null ? 0 : Math.hypot(lat - this.lastTrailLat, lon - this.lastTrailLon);
+        if (this.lastTrailLat === null) {
+          this.lastTrailLat = lat;
+          this.lastTrailLon = lon;
+        } else if (stepDeg > 0.00012 && stepDeg < 0.002) {
+          this.trail.push({ lat, lon });
+          if (this.trail.length > 26) this.trail.shift();
+          this.lastTrailLat = lat;
+          this.lastTrailLon = lon;
+        }
       }
       this.needsRedraw = true;
     }
@@ -282,6 +304,31 @@ export class AmbientMapController {
             );
           }
         }
+      }
+    }
+
+    // Draw soft fading blue trail behind the arrow (ultra-lightweight 2D strokes!)
+    if (this.trail.length >= 2) {
+      const pts = [];
+      for (let i = 0; i < this.trail.length; i++) {
+        const pt = latLonToTileFloat(this.trail[i].lat, this.trail[i].lon, zoom);
+        pts.push({
+          x: (pt.x - centerTile.x) * TILE_SIZE,
+          y: (pt.y - centerTile.y) * TILE_SIZE
+        });
+      }
+      pts.push({ x: 0, y: 0 });
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 1; i < pts.length; i++) {
+        const t = i / (pts.length - 1); // 0 at tail -> 1 at arrow
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.strokeStyle = `rgba(59, 130, 246, ${(0.08 + t * 0.62).toFixed(2)})`;
+        ctx.lineWidth = 2.0 + t * 2.2;
+        ctx.stroke();
       }
     }
 

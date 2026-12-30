@@ -1,38 +1,45 @@
 # SwiftOS — Interfaz 3D y Telemetría para Suzuki Swift 1.2 K12B (2015)
 
-**SwiftOS** es una Progressive Web App (PWA) 100% offline diseñada para correr en horizontal en una tablet Android (optimizada para **Celero 5G Tab 10.95" / Android 15**) como pantalla complementaria de cabina estilo **Tesla Model 3 v12**, mientras el radio del carro mantiene Android Auto / Waze / música.
+**SwiftOS** es una Progressive Web App (PWA) 100% offline diseñada para correr en horizontal en una tablet Android (optimizada a 60 FPS para **Celero 5G Tab 10.95" / Android 15**) como pantalla complementaria de cabina estilo **Tesla Model 3 v12**, mientras el radio del carro mantiene Android Auto / Waze / música.
 
 ---
 
-## Características principales (v2.4)
+## Características principales (v2.11.3)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
-- **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs móviles) y halo ambiental dinámico del color de tu carro.
+- **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs Mali) y halo ambiental dinámico del color de tu carro.
+- **Inicio minimalista limpio:** arranca directamente con el menú oculto, el Swift centrado en pantalla completa, la hora en el centro geométrico superior y velocímetro cristalino (`km/h` en minúscula SI) + marcha debajo.
 - **Vistas inteligentes:**
-  - **Detenido (`DETENIDO`):** vista inicial frontal 3/4 lado piloto ligeramente elevada, con rotación libre 360° táctil y *pinch-to-zoom* con 2 dedos.
-  - **En marcha (`EN MARCHA`):** transición suave a cámara centrada detrás del Swift rodando en línea recta dentro de un carril minimalista de 2 líneas continuas.
-  - **Botón `Ocultar Menú` / `☰ Menú`:** esconde el panel flotante derecho y desliza el Swift suavemente al centro exacto de la pantalla en primera plana.
+  - **Detenido / Parking (`P`):** vista frontal 3/4 lado piloto ligeramente elevada, con rotación libre 360° táctil y *pinch-to-zoom* con 2 dedos.
+  - **En marcha (`>= 5 km/h`):** transición suave a cámara baja y amplia centrada detrás del Swift rodando dentro de un carril minimalista de 2 líneas continuas con ojitos de gato laterales a velocidad real.
+  - **Botón `P` (Parking):** bloquea el modo parqueado al instante hasta volver a superar `5 km/h` (evita falsos movimientos en parqueos o interiores).
 - **Iluminación automotriz realista:**
-  - **Silvines LED + Neblineros redondos** con haz suave en el piso (botón `☀ LED`).
-  - **Stops traseros en cristal rubí ahumado con 2 intensidades:** cuartos traseros encendidos junto con `☀ LED`, y encendido fuerte + 3er stop LED del spoiler + reflejo rojo en el piso al frenar (detectado por acelerómetro/GPS o con `● Stops`).
+  - **Silvines LED + Neblineros redondos** con haz suave en el piso (`☀ LED`).
+  - **Stops traseros en cristal rubí ahumado con 2 intensidades:** cuartos traseros encendidos con `☀ LED`, y encendido fuerte + 3er stop LED del spoiler + reflejo rojo en el piso al frenar (detectado por acelerómetro sin giroscopio + respaldo GPS + efecto semáforo detenido en cola, o manualmente con `● Stops`).
 
-### 2. Toybox 3D (Personalización estilo Tesla)
+### 2. Mapa Ambiental Offline estilo Tesla v12
+- **Mapa oscuro minimalista sin bordes** (Esri *World Dark Gray Base*, solo trazos de calles, 0 API keys) difuminado suavemente en la esquina superior derecha cuando el menú está oculto.
+- **Flechita azul con estela suave** que rota automáticamente según tu rumbo (*heading-up*) mientras avanzás.
+- **100% offline y 0% impacto en FPS:** renderizado en un `<canvas>` 2D liviano (sin WebGL extra). Desde **Sensores → Descargar zona** (con Wi-Fi en casa, ~2 MB) guardás ~26×26 km de calles alrededor de tu ubicación en un caché persistente (`swiftos-map-tiles-v2`) que no se borra al actualizar SwiftOS.
+- Botón discreto de mapa junto a `P` para encenderlo o apagarlo cuando querás.
+
+### 3. Toybox 3D (Personalización estilo Tesla)
 - **12 colores minimalistas** en selector de bolitas + color libre HEX + 4 acabados (**Brillo**, **Mate**, **Cromo Líquido**, **Tornasol/Camaleón**).
-- **Estilo:** `Limpio`, `Techo Negro` (corte limpio por píxel), **`Cruisin' 95`** (pintura perlada *metal flake* estilo Radiator Springs con moldura lateral alineada a la puerta y rayo dorado fino) y **`Cómic GTI`** (sombreado ilustrado + trazos negros 3D sobre los pliegues reales de la carrocería).
-- **Llantas:** `Negras`, `Línea Blanca` (anillo blanco delgado elegante) y `Cara Blanca` (estilo clásico *whitewall*).
+- **Estilo:** `Limpio`, `Techo Negro` (corte exacto por píxel), **`Cruisin' 95`** (pintura perlada *metal flake* estilo Radiator Springs con moldura lateral alineada a la puerta y rayo dorado fino) y **`Cómic GTI`** (sombreado ilustrado + trazos negros 3D sobre los pliegues reales de la carrocería).
+- **Llantas:** `Negras`, `Línea Blanca` y `Cara Blanca` (*whitewall*).
 - **5 diseños de rines 3D reales** (`Y-Sport`, `Aero M3`, `5-Star`, `Mesh`, `Clásico` con copa cromada central) × 5 acabados (`Plata`, `Negro`, `Bronce`, `Cromo`, `Rojo`), con discos de freno y mordazas rojas.
-- **Interior y vidrios:** selector de interior **Blanco Tesla** / **Full Negro** y vidrios **Polarizado**, **Cristal** o **Rojo Tesla**.
+- **Interior y vidrios:** interior **Blanco Tesla** / **Full Negro** y vidrios **Polarizado**, **Cristal** o **Rojo Tesla**.
 - **Placa trasera minimalista editable** (negro mate).
 
-### 3. Viajes, gasolina y odómetro (Tarjeta flotante)
-- Barra flotante de 4 columnas estilo Model 3: **Viaje Actual**, **Desde Gasolina (`km/gal`)**, **Viaje B** y **Odómetro**.
-- Suma kilómetros y tiempo automáticamente por GPS mientras manejas (sin duplicar historial complejo) y al tocarla permite **registrar galones**, ajustar el odómetro manualmente o reiniciar viajes.
+### 4. Viajes, gasolina y odómetro de precisión
+- Tarjeta flotante translúcida de 4 columnas (tipografía ampliada para lectura rápida): **Viaje Actual**, **Desde Gasolina (`km/gal`)**, **Viaje B** y **Odómetro**.
+- **Odometría 3D + validación Doppler:** corrige distancia en pendientes, elimina deriva GPS en interiores/escritorio, mantiene el conteo en tráfico lento (`2–5 km/h`) y semáforos (`45 s`), e incluye **auto-calibración contra el tablero del Swift** (`-8%` a `+8%`).
+- **Auto-detección de viaje nuevo:** si el carro pasa más de **15 minutos** parqueado, `Viaje Actual` se reinicia solo al volver a rodar.
 
-### 4. Sensores en vivo + Salud K12B y OBD-II BLE
-- **Altímetro GPS (`msnm`)** y **Pendiente (`%`)** con horizonte visual + calibración con 1 toque (**Nivelar**) y ajuste de sensibilidad de frenado.
-- **Velocímetro grande opcional** y **auto-simplificación al rodar** (mantiene pantalla activa con *Screen Wake Lock*).
-- **Driver Web Bluetooth (OBD-II BLE 4.0+)** listo para adaptadores como *Vgate iCar Pro BLE* / *Veepeak OBDCheck BLE*: lee temperatura de refrigerante (°C), voltaje del alternador (V), RPM, **marcha mecánica calculada (`1`–`5`)** para caja 5-MT K12B, mezclas STFT/LTFT, carga y códigos DTC.
-- **Mantenimiento preventivo K12B** vinculado a alertas y odómetro + **Simulador `DEMO`** integrado para probar todo desde casa.
+### 5. Sensores en vivo + Salud K12B y OBD-II BLE
+- **Altímetro GPS (`msnm`)** y **Pendiente (`%`)** con doble fuente (vector de gravedad 3D del acelerómetro —sin necesidad de giroscopio— + respaldo automático por altitud GPS), calibrable con 1 toque (**Nivelar**).
+- **Driver Web Bluetooth (OBD-II BLE 4.0+)** listo para adaptadores ELM327 BLE (*Vgate iCar Pro BLE* / *Veepeak OBDCheck BLE*): lee refrigerante (°C), voltaje (V), RPM, **marcha mecánica calculada (`1`–`5`)** para caja 5-MT K12B, mezclas STFT/LTFT, carga y códigos DTC.
+- **Mantenimiento preventivo K12B** vinculado al odómetro + **Simulador `DEMO`** integrado (sobre Calzada Aguilar Batres) + respaldo/restauración JSON.
 
 ---
 
@@ -42,8 +49,9 @@ Chrome en Android exige **HTTPS** para instalar la PWA y habilitar GPS, sensores
 
 1. Sube el contenido de esta carpeta a la raíz de un repositorio público en GitHub (`index.html`, `sw.js`, `manifest.webmanifest`, `suzuki_swift.glb`, `css/`, `js/`, `icons/`).
 2. Activa **Settings → Pages → Branch: `main` / `/ (root)` → Save**.
-3. Abre el enlace `https://<tu-usuario>.github.io/<tu-repo>/` en **Chrome** en tu Celero 5G Tab (con Wi-Fi la primera vez para que el Service Worker guarde todo offline, incluyendo el modelo 3D y Three.js).
-4. Menú `⋮` → **Instalar aplicación / Agregar a la pantalla principal**.
+3. Abre `https://<tu-usuario>.github.io/<tu-repo>/` en **Chrome** en tu Celero 5G Tab con Wi-Fi (el Service Worker híbrido actualiza código con `F5` cuando hay red y guarda el modelo 3D + Three.js 100% offline).
+4. En **Sensores → Mapa Ambiental Offline**, toca **Descargar zona** una vez con Wi-Fi para dejar el mapa de tu área guardado sin internet.
+5. Menú `⋮` → **Instalar aplicación / Agregar a la pantalla principal** (ícono minimalista del Swift).
 
 ### Automatización "Modo Carro" (Opcional con MacroDroid)
 - **Al conectar cargador USB-C** *(y no estar en el Wi-Fi de casa)* → subir brillo y abrir **SwiftOS**.
@@ -53,3 +61,4 @@ Chrome en Android exige **HTTPS** para instalar la PWA y habilitar GPS, sensores
 
 ## Créditos
 - Modelo 3D: **"Suzuki Swift"** por [r34maxpro](https://sketchfab.com/r34maxpro), bajo licencia [Creative Commons Attribution (CC BY)](https://creativecommons.org/licenses/by/4.0/).
+- Mosaicos de mapa oscuro: **Esri World Dark Gray Base / OpenStreetMap**.
