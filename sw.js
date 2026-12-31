@@ -1,11 +1,12 @@
-const CACHE_NAME = 'swiftos-v2.13.1';
+const CACHE_NAME = 'swiftos-v2.13.2';
 const MAP_CACHE_NAME = 'swiftos-map-tiles-v2';
 
 const LOCAL_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icons/icon.svg',
+  './icons/icon-192.png?v=3',
+  './icons/icon-512.png?v=3',
   './suzuki_swift.glb',
   './css/styles.css',
   './js/state.js',
@@ -81,7 +82,8 @@ self.addEventListener('fetch', (event) => {
   const isHeavyImmutable =
     url.pathname.endsWith('.glb') ||
     url.hostname.includes('cdn.jsdelivr.net') ||
-    url.pathname.endsWith('.svg');
+    url.pathname.endsWith('.svg') ||
+    url.pathname.endsWith('.png');
 
   if (isHeavyImmutable) {
     // Heavy 3D model & Three.js library: Cache-First (instant load, 100% offline!)

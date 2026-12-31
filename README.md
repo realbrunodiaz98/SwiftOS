@@ -4,7 +4,7 @@
 
 ---
 
-## Características principales (v2.13.1)
+## Características principales (v2.13.2)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
 - **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs Mali) y halo ambiental dinámico del color de tu carro.
@@ -52,7 +52,7 @@ Chrome en Android exige **HTTPS** para instalar la PWA y habilitar GPS, sensores
 2. Activa **Settings → Pages → Branch: `main` / `/ (root)` → Save**.
 3. Abre `https://<tu-usuario>.github.io/<tu-repo>/` en **Chrome** en tu Celero 5G Tab con Wi-Fi (el Service Worker híbrido actualiza código con `F5` cuando hay red y guarda el modelo 3D + Three.js 100% offline).
 4. En **Sensores → Mapa Ambiental Offline**, toca **Descargar zona** una vez con Wi-Fi para dejar el mapa de tu área guardado sin internet.
-5. Menú `⋮` → **Instalar aplicación / Agregar a la pantalla principal** (ícono minimalista del Swift).
+5. Menú `⋮` → **Instalar aplicación / Agregar a la pantalla principal** (ícono nocturno oficial del Swift 2015 ZC72S en alta resolución `512×512`).
 
 ### Automatización "Modo Carro" (Opcional con MacroDroid)
 - **Al conectar cargador USB-C** *(y no estar en el Wi-Fi de casa)* → subir brillo y abrir **SwiftOS**.
