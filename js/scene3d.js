@@ -1886,7 +1886,7 @@ export class SwiftScene3D {
     const targetShiftX = !state.ui.panelCollapsed
       ? (isDriving ? 0.135 : 0.16)
       : (drivingMapSplit ? 0.165 : 0.0);
-    const tripsVisible = state.trips.showCard !== false;
+    const tripsVisible = state.trips.showCard !== false && state.ui.panelCollapsed;
     const targetShiftY = tripsVisible ? (isDriving ? 0.085 : 0.055) : 0.0;
     if (
       Math.abs(targetShiftX - this.viewShiftRatio) > 0.0005 ||

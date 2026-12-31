@@ -451,7 +451,8 @@ html, body {
   display: none;
 }
 
-.mode-driving:not(.mode-simulating) .chip-demo-float {
+.mode-driving:not(.mode-simulating) .chip-demo-float,
+.app-shell:not(.panel-collapsed) .chip-demo-float {
   opacity: 0;
   pointer-events: none;
 }
@@ -554,6 +555,13 @@ html, body {
 }
 
 /* Tesla-Style Secondary Trips & Fuel Card (zero backdrop-filter over WebGL -> 2x faster on Android!) */
+/* Auto-hide Trips card cleanly while side menu is open -> full clean studio view for Toybox / Salud / Sensores! */
+.app-shell:not(.panel-collapsed) .trip-card {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+}
+
 .trip-card {
   position: absolute;
   left: 24px;
@@ -569,7 +577,7 @@ html, body {
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   cursor: pointer;
   z-index: 12;
-  transition: left 0.35s ease, transform 0.35s ease, width 0.35s ease, background 0.2s ease;
+  transition: left 0.35s ease, transform 0.3s ease, width 0.35s ease, opacity 0.25s ease, background 0.2s ease;
 }
 
 .trip-card:hover {
