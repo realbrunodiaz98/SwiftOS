@@ -377,27 +377,28 @@ html, body {
   z-index: 26;
 }
 
-.stage-left-rail {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 7px;
-  pointer-events: auto;
+/* Discreet DEMO button tucked cleanly right above Menú */
+.chip-demo-float {
+  position: absolute;
+  left: 88px;
+  bottom: 78px;
+  height: 32px;
+  padding: 0 13px;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  background: rgba(16, 20, 29, 0.80);
+  border-color: rgba(255, 255, 255, 0.13);
+  z-index: 15;
+  transition: left 0.3s ease, bottom 0.3s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
-.stage-left-rail .status-chip {
-  height: 34px;
-  min-width: 72px;
-  justify-content: flex-start;
-  background: rgba(16, 20, 29, 0.72);
-}
-
-.stage-left-rail .chip-icon-only {
-  min-width: 38px;
-  width: 38px;
-  padding: 0;
-  justify-content: center;
+/* On narrower tablet widths when Trips card is visible beside left controls, lift DEMO cleanly above the card! */
+@media (max-width: 1280px) {
+  .app-shell.trips-visible.panel-collapsed.mode-driving.map-active .chip-demo-float,
+  .app-shell.trips-visible:not(.panel-collapsed) .chip-demo-float {
+    left: 24px;
+    bottom: 182px;
+  }
 }
 
 .hud-speed-block {
@@ -653,8 +654,45 @@ html, body {
 .stage-left-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   pointer-events: auto;
+}
+
+/* Slim symmetric stacked OBD + GPS status indicators centered neatly in bottom bar */
+.stage-center-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.mini-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 66px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(16, 20, 29, 0.86);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  transition: all 0.18s ease;
+}
+
+button.mini-status-pill {
+  cursor: pointer;
+}
+
+button.mini-status-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .camera-hint {
@@ -687,6 +725,16 @@ html, body {
   border-color: var(--border-strong);
   color: var(--text-primary);
   background: rgba(30, 38, 54, 0.85);
+}
+
+.ghost-square {
+  width: 54px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  color: var(--text-secondary);
 }
 
 .ghost-primary {
@@ -736,27 +784,35 @@ html, body {
 }
 
 @media (max-width: 1280px) {
-  .app-shell:not(.panel-collapsed) .ghost-btn:not(.ghost-park):not(.ghost-map),
-  .app-shell.panel-collapsed.mode-driving.map-active .ghost-btn:not(.ghost-park):not(.ghost-map) {
-    padding: 0 13px;
-    font-size: 13.5px;
+  .app-shell:not(.panel-collapsed) .ghost-btn:not(.ghost-park):not(.ghost-map):not(.ghost-square),
+  .app-shell.panel-collapsed.mode-driving.map-active .ghost-btn:not(.ghost-park):not(.ghost-map):not(.ghost-square) {
+    padding: 0 11px;
+    font-size: 13px;
   }
   .app-shell:not(.panel-collapsed) .ghost-park,
   .app-shell:not(.panel-collapsed) .ghost-map,
+  .app-shell:not(.panel-collapsed) .ghost-square,
   .app-shell.panel-collapsed.mode-driving.map-active .ghost-park,
-  .app-shell.panel-collapsed.mode-driving.map-active .ghost-map {
-    width: 48px;
-    height: 48px;
+  .app-shell.panel-collapsed.mode-driving.map-active .ghost-map,
+  .app-shell.panel-collapsed.mode-driving.map-active .ghost-square {
+    width: 44px;
+    height: 46px;
   }
   .app-shell:not(.panel-collapsed) .ghost-btn,
   .app-shell.panel-collapsed.mode-driving.map-active .ghost-btn {
-    height: 48px;
+    height: 46px;
   }
   .app-shell:not(.panel-collapsed) .stage-quick-btns,
   .app-shell:not(.panel-collapsed) .stage-left-controls,
   .app-shell.panel-collapsed.mode-driving.map-active .stage-quick-btns,
   .app-shell.panel-collapsed.mode-driving.map-active .stage-left-controls {
-    gap: 6px;
+    gap: 5px;
+  }
+  .app-shell:not(.panel-collapsed) .mini-status-pill,
+  .app-shell.panel-collapsed.mode-driving.map-active .mini-status-pill {
+    width: 58px;
+    height: 21px;
+    font-size: 10px;
   }
 }
 

@@ -699,6 +699,7 @@ export class UIController {
     const t = state.trips;
     const show = t.showCard !== false;
     this.el.tripCard.classList.toggle('hidden', !show);
+    this.el.app.classList.toggle('trips-visible', show);
     this.el.btnToggleTrips.classList.toggle('active', show);
 
     const curKm = (t.currentDriveKm || 0).toFixed(1);
@@ -801,7 +802,7 @@ export class UIController {
     this.el.gpsChipText.textContent = 'GPS';
 
     this.el.btnSimToggle.classList.toggle('chip-sim', simulating);
-    this.el.simChipText.textContent = simulating ? 'DEMO ON' : 'DEMO';
+    this.el.simChipText.textContent = 'DEMO';
 
     // Altitude & Slope
     const altStr = altitudeM !== null ? altitudeM.toLocaleString('es-GT') : '—';
@@ -829,9 +830,9 @@ export class UIController {
     const active = status === 'connected' || status === 'simulated';
     const health = computeK12BHealth();
 
-    // Top bar OBD chip
+    // Compact 3-letter OBD indicator (always "OBD", dot shows off / sim / connected!)
     this.el.obdDot.className = `chip-dot ${status === 'connected' ? 'on' : status === 'simulated' ? 'sim' : ''}`;
-    this.el.obdChipText.textContent = status === 'connected' ? 'OBD ON' : status === 'simulated' ? 'OBD SIM' : 'OBD';
+    this.el.obdChipText.textContent = 'OBD';
 
     // Driving card OBD grid vs placeholder
     this.el.drvObdGrid.classList.toggle('hidden', !active);

@@ -631,9 +631,8 @@ export class SensorController {
       const distStepM = (speed / 3.6) * 0.2;
       const newAlt = Math.max(1450, Math.min(2150, prevAlt + distStepM * (slope / 100)));
 
-      // In DEMO mode, advance Current Drive & Trip B live (without corrupting real odometer!)
+      // In DEMO mode, NEVER touch real Trips or Odometer math — only move the simulated GPS map coordinates!
       if (distStepM > 0.1) {
-        addDrivenDistanceKm(distStepM / 1000, 0.2, false);
         // Stay cleanly on real Calzada Aguilar Batres heading NNE (24 deg)
         const hRad = (this.simHeading * Math.PI) / 180;
         const dLatDeg = (distStepM * Math.cos(hRad)) / 111111;

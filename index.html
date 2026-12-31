@@ -70,7 +70,7 @@
           </div>
         </div>
 
-        <!-- Subtle top-left speed/gear + ergonomic vertical pilot status rail (far from map, close to driver!) -->
+        <!-- Subtle top-left speed/gear overlay ONLY (clean, zero side clutter!) -->
         <div class="stage-hud-top">
           <div id="hud-speed-block" class="hud-speed-block">
             <span id="hud-speed-val" class="hud-speed-val">0</span>
@@ -80,24 +80,13 @@
             <span class="gear-label">MARCHA</span>
             <span id="hud-gear-val" class="gear-val">N</span>
           </div>
-          <div class="stage-left-rail">
-            <button id="btn-obd-status" class="status-chip" title="Estado OBD-II BLE">
-              <span class="chip-dot" id="obd-dot"></span>
-              <span id="obd-chip-text">OBD</span>
-            </button>
-            <div id="gps-chip" class="status-chip" title="Estado GPS">
-              <span class="chip-dot" id="gps-dot"></span>
-              <span id="gps-chip-text">GPS</span>
-            </div>
-            <button id="btn-sim-toggle" class="status-chip chip-action" title="Activar/Desactivar Simulador">
-              <span class="chip-icon">▶</span>
-              <span id="sim-chip-text">DEMO</span>
-            </button>
-            <button id="btn-fullscreen" class="status-chip chip-icon-only" title="Pantalla Completa">
-              ⛶
-            </button>
-          </div>
         </div>
+
+        <!-- Discreet DEMO button tucked above Menú -->
+        <button id="btn-sim-toggle" class="status-chip chip-demo-float" title="Activar/Desactivar Simulador">
+          <span class="chip-icon">▶</span>
+          <span id="sim-chip-text">DEMO</span>
+        </button>
 
         <!-- Tesla-style Secondary Trips & Fuel Floating Card (tappable to edit Odo / Fuel!) -->
         <div id="trip-card" class="trip-card" title="Toca para registrar gasolina, odómetro o reiniciar viajes">
@@ -123,9 +112,12 @@
           </div>
         </div>
 
-        <!-- Bottom ergonomic pilot controls (large touch targets close to driver!) -->
+        <!-- Bottom ergonomic pilot controls (balanced symmetry: [⛶ Menú P Map] [OBD/GPS] [Viajes LED Vista]) -->
         <div class="stage-hud-bottom">
           <div class="stage-left-controls">
+            <button id="btn-fullscreen" class="ghost-btn ghost-square" title="Pantalla Completa">
+              ⛶
+            </button>
             <button id="btn-toggle-panel" class="ghost-btn ghost-primary active" title="Mostrar u ocultar menú lateral">
               <span id="panel-toggle-text">☰ Menú</span>
             </button>
@@ -140,6 +132,18 @@
               </svg>
             </button>
           </div>
+
+          <div class="stage-center-status">
+            <button id="btn-obd-status" class="mini-status-pill" title="Estado OBD-II BLE">
+              <span class="chip-dot" id="obd-dot"></span>
+              <span id="obd-chip-text">OBD</span>
+            </button>
+            <div id="gps-chip" class="mini-status-pill" title="Estado GPS">
+              <span class="chip-dot" id="gps-dot"></span>
+              <span id="gps-chip-text">GPS</span>
+            </div>
+          </div>
+
           <div class="stage-quick-btns">
             <button id="btn-toggle-trips" class="ghost-btn active" title="Mostrar/Ocultar tarjeta de viajes">
               ▤ Viajes
