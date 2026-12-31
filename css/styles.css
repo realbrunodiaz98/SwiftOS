@@ -377,26 +377,83 @@ html, body {
   z-index: 26;
 }
 
-/* Discreet DEMO button cleanly aligned to left edge (24px), never crowds Trips card in driving split! */
+/* Subtle horizon DEMO badge floating cleanly at the vanishing point of the lane */
+.demo-horizon-badge {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(16, 22, 34, 0.62);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  color: rgba(147, 197, 253, 0.92);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  pointer-events: none;
+  z-index: 10;
+  transition: left 0.35s ease;
+}
+
+.panel-collapsed.mode-driving.map-active .demo-horizon-badge {
+  left: 33.5%;
+}
+
+.app-shell:not(.panel-collapsed) .demo-horizon-badge {
+  left: 31%;
+}
+
+.demo-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 8px #3b82f6;
+}
+
+/* Discreet DEMO button aligned to left edge (above ⛶):
+   - Parked: clean "▶ DEMO" pill
+   - Running DEMO: compact circular "■" stop button right above ⛶ (never crowds Trips card!)
+   - Real driving (not simulating): hidden completely! */
 .chip-demo-float {
   position: absolute;
   left: 24px;
   bottom: 80px;
-  height: 32px;
+  height: 34px;
   padding: 0 13px;
   font-size: 11.5px;
   letter-spacing: 0.06em;
   background: rgba(16, 20, 29, 0.80);
   border-color: rgba(255, 255, 255, 0.13);
   z-index: 15;
-  transition: left 0.3s ease, bottom 0.3s ease, background 0.2s ease, border-color 0.2s ease;
+  transition: all 0.22s ease;
 }
 
-/* Whenever Trips card occupies the left edge (driving 2/3 split or panel open), park DEMO cleanly above it! */
-.app-shell.trips-visible.panel-collapsed.mode-driving.map-active .chip-demo-float,
-.app-shell.trips-visible:not(.panel-collapsed) .chip-demo-float {
-  left: 24px;
-  bottom: 184px;
+.chip-demo-float.is-stop-mini {
+  left: 31px;
+  bottom: 80px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 13px;
+  border-color: rgba(96, 165, 250, 0.55);
+  background: rgba(24, 42, 74, 0.88);
+  color: #dbeafe;
+}
+
+.chip-demo-float.is-stop-mini #sim-chip-text {
+  display: none;
+}
+
+.mode-driving:not(.mode-simulating) .chip-demo-float {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .hud-speed-block {
@@ -686,13 +743,15 @@ html, body {
   transition: all 0.18s ease;
 }
 
-.mode-driving .stage-center-status,
+/* Stack OBD/GPS vertically ONLY when bottom bar is narrowed (driving 2/3 map split OR side panel open);
+   keep them clean side-by-side whenever the bottom bar spans full width (parked 360° OR driving with map hidden)! */
+.panel-collapsed.mode-driving.map-active .stage-center-status,
 .app-shell:not(.panel-collapsed) .stage-center-status {
   flex-direction: column;
   gap: 4px;
 }
 
-.mode-driving .mini-status-pill,
+.panel-collapsed.mode-driving.map-active .mini-status-pill,
 .app-shell:not(.panel-collapsed) .mini-status-pill {
   width: 66px;
   height: 23px;

@@ -4,11 +4,12 @@
 
 ---
 
-## Características principales (v2.14.2)
+## Características principales (v2.14.3)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
 - **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs Mali) y halo ambiental dinámico del color de tu carro.
-- **Inicio minimalista puro:** parte superior totalmente limpia solo con el velocímetro (`km/h` en minúscula SI) a la izquierda y la hora centrada; barra inferior simétrica con **`⛶`** en la esquina izquierda, **`☰ Menú` · `P` · `🗺`**, indicadores **`• OBD` / `• GPS`** adaptativos al centro (lado a lado en vista 360° y apilados en marcha) y **`Viajes` · `LED` · `Vista`** a la derecha (con **`▶ DEMO`** alineado al borde izquierdo sin alterar tus kilómetros reales).
+- **Inicio minimalista puro:** parte superior totalmente limpia solo con el velocímetro (`km/h` en minúscula SI) a la izquierda y la hora centrada; barra inferior simétrica con **`⛶`** en la esquina izquierda, **`☰ Menú` · `P` · `🗺`**, indicadores **`• OBD` / `• GPS`** adaptativos al centro (lado a lado cuando la barra ocupa todo el ancho y apilados cuando se reduce en split 2/3 o con menú abierto) y **`Viajes` · `LED` · `Vista`** a la derecha.
+- **Simulador `DEMO` ultra limpio:** el botón `▶ DEMO` desaparece en manejo real y, al activar simulación, se compacta en un botón circular **`■`** encima de `⛶` con un aviso discreto **`• DEMO`** al final del carril (sin alterar nunca tus viajes ni odómetro reales).
 - **Vistas inteligentes:**
   - **Detenido / Parking (`P`):** vista inicial frontal 3/4 lado piloto **baja a ras de los silvines** (estilo Model 3 v12), con rotación libre 360° táctil y *pinch-to-zoom* con 2 dedos.
   - **En marcha (`>= 5 km/h`):** transición suave a cámara baja y amplia centrada detrás del Swift rodando dentro de un carril minimalista de 2 líneas continuas con ojitos de gato laterales a velocidad real.

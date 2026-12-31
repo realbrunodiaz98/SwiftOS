@@ -47,7 +47,9 @@ export class UIController {
       gpsDot: document.getElementById('gps-dot'),
       gpsChipText: document.getElementById('gps-chip-text'),
       btnSimToggle: document.getElementById('btn-sim-toggle'),
+      simChipIcon: document.getElementById('sim-chip-icon'),
       simChipText: document.getElementById('sim-chip-text'),
+      demoHorizonBadge: document.getElementById('demo-horizon-badge'),
       btnTogglePanel: document.getElementById('btn-toggle-panel'),
       panelToggleText: document.getElementById('panel-toggle-text'),
       btnParkToggle: document.getElementById('btn-park-toggle'),
@@ -801,8 +803,12 @@ export class UIController {
     this.el.gpsDot.className = `chip-dot ${gpsActive ? 'on' : ''}`;
     this.el.gpsChipText.textContent = 'GPS';
 
+    this.el.app.classList.toggle('mode-simulating', simulating);
     this.el.btnSimToggle.classList.toggle('chip-sim', simulating);
+    this.el.btnSimToggle.classList.toggle('is-stop-mini', simulating);
+    if (this.el.simChipIcon) this.el.simChipIcon.textContent = simulating ? '■' : '▶';
     this.el.simChipText.textContent = 'DEMO';
+    if (this.el.demoHorizonBadge) this.el.demoHorizonBadge.classList.toggle('hidden', !simulating);
 
     // Altitude & Slope
     const altStr = altitudeM !== null ? altitudeM.toLocaleString('es-GT') : '—';

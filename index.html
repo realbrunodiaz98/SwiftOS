@@ -82,9 +82,15 @@
           </div>
         </div>
 
-        <!-- Discreet DEMO button tucked above Menú -->
-        <button id="btn-sim-toggle" class="status-chip chip-demo-float" title="Activar/Desactivar Simulador">
-          <span class="chip-icon">▶</span>
+        <!-- Subtle horizon DEMO watermark at the top of the lane (only visible while DEMO is active!) -->
+        <div id="demo-horizon-badge" class="demo-horizon-badge hidden">
+          <span class="demo-pulse-dot"></span>
+          <span>DEMO</span>
+        </div>
+
+        <!-- Discreet DEMO trigger (parked) -> transforms into tiny circular ■ Stop button above ⛶ while DEMO runs; hidden during real driving! -->
+        <button id="btn-sim-toggle" class="status-chip chip-demo-float" title="Activar/Detener Simulador DEMO">
+          <span id="sim-chip-icon" class="chip-icon">▶</span>
           <span id="sim-chip-text">DEMO</span>
         </button>
 
