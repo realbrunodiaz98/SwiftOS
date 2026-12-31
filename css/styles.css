@@ -256,12 +256,12 @@ html, body {
   opacity: 0.96;
 }
 
-/* High-contrast sunlight tuning: keeps land obsidian #141414 while making street lines bright crisp silver! */
+/* Balanced sunlight clarity WITHOUT amplifying JPEG compression artifacts! */
 .ambient-map-canvas {
   width: 100%;
   height: 100%;
   display: block;
-  filter: brightness(1.24) contrast(2.10) saturate(0.15);
+  filter: brightness(1.12) contrast(1.56) saturate(0.18);
 }
 
 .ambient-map-arrow {

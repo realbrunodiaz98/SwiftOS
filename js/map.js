@@ -83,12 +83,15 @@ export class AmbientMapController {
     const rect = this.wrapEl.getBoundingClientRect();
     const w = Math.max(260, Math.round(rect.width || 420));
     const h = Math.max(220, Math.round(rect.height || 360));
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    // Full native sharpness up to 2x DPR on the lightweight 2D map canvas (zero impact on 3D WebGL FPS!)
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
     this.cssW = w;
     this.cssH = h;
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = 'high';
     this.needsRedraw = true;
   }
 
@@ -288,10 +291,10 @@ export class AmbientMapController {
     const pivotX = W * this.pivotXFrac;
     const pivotY = H * this.pivotYFrac;
 
-    // 3 Offline-ready zoom levels: 0 = Lejos (z14), 1 = Normal (z15), 2 = Cerca (z15 x1.55)
+    // 3 Native 1:1 crisp zoom levels (ZERO blurry digital stretching!):
+    // 0 = Lejos (native z14), 1 = Normal (native z15), 2 = Cerca (native z16!)
     const zoomLevel = state.settings.mapZoomLevel ?? 1;
-    const zoom = zoomLevel === 0 ? 14 : 15;
-    const scaleBoost = zoomLevel === 2 ? 1.55 : 1.0;
+    const zoom = zoomLevel === 0 ? 14 : zoomLevel === 2 ? 16 : 15;
 
     // Clean dark cockpit background matching #15171d
     ctx.fillStyle = '#12141a';
@@ -305,16 +308,15 @@ export class AmbientMapController {
 
     ctx.save();
     ctx.translate(pivotX, pivotY);
-    if (scaleBoost !== 1.0) ctx.scale(scaleBoost, scaleBoost);
     // Rotate map heading-up (so the road ahead flows downward toward the blue arrow!)
     ctx.rotate((-this.dispHeading * Math.PI) / 180);
 
     // Draw subtle dark radar grid as fallback under tiles (looks sleek even outside downloaded zones!)
     this.drawSubtleFallbackGrid(ctx, fracX, fracY);
 
-    // Draw dark street tiles around current position (extra vertical coverage for full-height 1/3 split!)
+    // Draw native crisp dark street tiles around current position
     const radius = state.live.driving ? 3 : 2;
-    const cullRadius = (Math.max(W, H) / scaleBoost) * 1.12;
+    const cullRadius = Math.max(W, H) * 1.12;
     for (let dx = -radius; dx <= radius; dx++) {
       for (let dy = -radius; dy <= radius; dy++) {
         const tx = cxTile + dx;
@@ -329,16 +331,17 @@ export class AmbientMapController {
         const primaryTile = this.getTile(zoom, tx, ty);
         if (primaryTile && primaryTile.status === 'ok') {
           ctx.drawImage(primaryTile.img, drawX, drawY, TILE_SIZE, TILE_SIZE);
-        } else if (zoom === 15) {
-          // Seamless Zoom-14 offline fallback (covers entire ~29x29 km Guatemala Metro area!)
+        } else if (zoom > 14) {
+          // Seamless offline parent-tile fallback (z16 -> z15 -> z14)
+          const parentZ = zoom - 1;
           const ptx = Math.floor(tx / 2);
           const pty = Math.floor(ty / 2);
-          const tile14 = this.getTile(14, ptx, pty);
-          if (tile14 && tile14.status === 'ok') {
+          const parentTile = this.getTile(parentZ, ptx, pty);
+          if (parentTile && parentTile.status === 'ok') {
             const subX = (tx - ptx * 2) * (TILE_SIZE / 2);
             const subY = (ty - pty * 2) * (TILE_SIZE / 2);
             ctx.drawImage(
-              tile14.img,
+              parentTile.img,
               subX,
               subY,
               TILE_SIZE / 2,
@@ -348,6 +351,25 @@ export class AmbientMapController {
               TILE_SIZE,
               TILE_SIZE
             );
+          } else if (zoom === 16) {
+            const gpTx = Math.floor(tx / 4);
+            const gpTy = Math.floor(ty / 4);
+            const gpTile = this.getTile(14, gpTx, gpTy);
+            if (gpTile && gpTile.status === 'ok') {
+              const subX = (tx - gpTx * 4) * (TILE_SIZE / 4);
+              const subY = (ty - gpTy * 4) * (TILE_SIZE / 4);
+              ctx.drawImage(
+                gpTile.img,
+                subX,
+                subY,
+                TILE_SIZE / 4,
+                TILE_SIZE / 4,
+                drawX,
+                drawY,
+                TILE_SIZE,
+                TILE_SIZE
+              );
+            }
           }
         }
       }
@@ -440,6 +462,17 @@ export class AmbientMapController {
     for (let dx = -7; dx <= 7; dx++) {
       for (let dy = -7; dy <= 7; dy++) {
         const u = tileUrl(15, x15 + dx, y15 + dy);
+        if (u) urls.push(u);
+      }
+    }
+
+    // Zoom 16 ultra-crisp close-up core (11x11 = 121 tiles, ~6.5 km x 6.5 km around home/center)
+    const c16 = latLonToTileFloat(lat, lon, 16);
+    const x16 = Math.floor(c16.x);
+    const y16 = Math.floor(c16.y);
+    for (let dx = -5; dx <= 5; dx++) {
+      for (let dy = -5; dy <= 5; dy++) {
+        const u = tileUrl(16, x16 + dx, y16 + dy);
         if (u) urls.push(u);
       }
     }
