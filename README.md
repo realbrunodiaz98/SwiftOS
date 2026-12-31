@@ -4,11 +4,11 @@
 
 ---
 
-## Características principales (v2.13.3)
+## Características principales (v2.14.0)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
 - **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs Mali) y halo ambiental dinámico del color de tu carro.
-- **Inicio minimalista limpio:** arranca directamente con el menú oculto, el Swift centrado en pantalla completa, la hora en el centro geométrico superior y velocímetro cristalino (`km/h` en minúscula SI) + marcha debajo.
+- **Inicio minimalista puro:** barra superior despejada solo con el velocímetro (`km/h` en minúscula SI) a la izquierda y la hora centrada; los indicadores (`• OBD`, `• GPS`, `▶ DEMO`, `⛶`) viven en una columna vertical discreta al borde izquierdo junto a la mano del piloto.
 - **Vistas inteligentes:**
   - **Detenido / Parking (`P`):** vista inicial frontal 3/4 lado piloto **baja a ras de los silvines** (estilo Model 3 v12), con rotación libre 360° táctil y *pinch-to-zoom* con 2 dedos.
   - **En marcha (`>= 5 km/h`):** transición suave a cámara baja y amplia centrada detrás del Swift rodando dentro de un carril minimalista de 2 líneas continuas con ojitos de gato laterales a velocidad real.
@@ -17,10 +17,10 @@
   - **Silvines LED + Neblineros redondos** con haz suave en el piso (`☀ LED`).
   - **Stops traseros en cristal rubí ahumado con 2 intensidades:** cuartos traseros encendidos con `☀ LED`, y encendido fuerte + 3er stop LED del spoiler + reflejo rojo en el piso al frenar (detectado por acelerómetro sin giroscopio + respaldo GPS + efecto semáforo detenido en cola, o manualmente con `● Stops`).
 
-### 2. Mapa Ambiental Offline estilo Tesla v12 + Brújula y Zoom
-- **Split automático en marcha (2/3 Swift + 1/3 Mapa):** al rodar con el menú oculto, el Swift, el carril y la tarjeta de viajes se deslizan suavemente al centro de los **2/3 izquierdos** mientras el **1/3 derecho completo** muestra el mapa oscuro fundido sin bordes duros. Al parquear (`P` / 360°), el Swift vuelve al centro y el mapa se contrae a la esquina superior derecha.
+### 2. Mapa Ambiental Offline estilo Tesla v12 + Brújula y Zoom Retina
+- **Split automático en marcha (2/3 Swift + 1/3 Mapa puro):** al rodar con el menú oculto, el Swift, el carril, la tarjeta de viajes y **todos los botones inferiores** se agrupan limpiamente en los **2/3 izquierdos**, dejando el **1/3 derecho 100% mapa limpio de arriba a abajo** sin textos ni botones encima. Al parquear (`P` / 360°), el Swift vuelve al centro y el mapa se contrae a la esquina superior derecha.
 - **Calles de alto contraste para luz de día:** calibrado ópticamente para mantener el negro profundo `#15171d` mientras las calles resaltan en gris plata brillante incluso bajo el sol del mediodía.
-- **Brújula minimalista y Zoom `+`/`−` Retina 2× 100% offline:** dial circular giratorio con aguja al Norte real y rumbo cardinal (`N`, `NE`, `E`, `SE`, `S`, `SO`, `O`, `NO`), más 3 niveles de zoom con *supersampling* HiDPI (cuadros de 256 px empaquetados a 140 px CSS para nitidez real 1:1 en tablets FHD+).
+- **Brújula minimalista y 2 niveles de Zoom `+`/`−` Retina 2× 100% offline:** dial circular giratorio con aguja al Norte real y rumbo cardinal (`N`, `NE`, `E`, `SE`, `S`, `SO`, `O`, `NO`), más 2 niveles ultra nítidos con *supersampling* HiDPI (`Lejos z15` y `Cerca z16`, ambos empaquetados a `140 px` CSS sin píxeles estirados).
 - **Flechita azul con estela suave** que rota automáticamente según tu rumbo (*heading-up*) y botón discreto para encenderlo o apagarlo.
 - **100% offline y 0% impacto en FPS:** renderizado en `<canvas>` 2D liviano (Esri *World Dark Gray Base*, 0 API keys). Desde **Sensores → Mapa offline → Descargar** (con Wi-Fi, ~2 MB) guardás ~26×26 km en un caché persistente (`swiftos-map-tiles-v2`) que no se borra al actualizar Swift OS.
 
@@ -52,7 +52,7 @@ Chrome en Android exige **HTTPS** para instalar la PWA y habilitar GPS, sensores
 2. Activa **Settings → Pages → Branch: `main` / `/ (root)` → Save**.
 3. Abre `https://<tu-usuario>.github.io/<tu-repo>/` en **Chrome** en tu Celero 5G Tab con Wi-Fi (el Service Worker híbrido actualiza código con `F5` cuando hay red y guarda el modelo 3D + Three.js 100% offline).
 4. En **Sensores → Mapa Ambiental Offline**, toca **Descargar zona** una vez con Wi-Fi para dejar el mapa de tu área guardado sin internet.
-5. Menú `⋮` → **Instalar aplicación / Agregar a la pantalla principal** (ícono nocturno oficial del Swift 2015 ZC72S en alta resolución `512×512`).
+5. Menú `⋮` → **Instalar aplicación / Agregar a la pantalla principal** (ícono nocturno `2A` minimalista del Swift 2015 ZC72S en `512×512`).
 
 ### Automatización "Modo Carro" (Opcional con MacroDroid)
 - **Al conectar cargador USB-C** *(y no estar en el Wi-Fi de casa)* → subir brillo y abrir **SwiftOS**.

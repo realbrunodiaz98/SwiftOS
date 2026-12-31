@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Swift OS</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=3">
-  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png?v=3">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=4">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png?v=4">
   <link rel="stylesheet" href="./css/styles.css">
   <script type="importmap">
   {
@@ -24,7 +24,7 @@
 </head>
 <body>
   <div id="app" class="app-shell mode-stopped panel-collapsed">
-    <!-- Top Minimal Status Bar -->
+    <!-- Top Minimal Status Bar (Pure centered clock only — zero clutter around clock or over map!) -->
     <header class="top-bar">
       <div class="top-left"></div>
 
@@ -32,23 +32,7 @@
         <span id="clock-display" class="clock">--:--</span>
       </div>
 
-      <div class="top-right">
-        <button id="btn-obd-status" class="status-chip" title="Estado OBD-II BLE">
-          <span class="chip-dot" id="obd-dot"></span>
-          <span id="obd-chip-text">OBD</span>
-        </button>
-        <div id="gps-chip" class="status-chip" title="Estado GPS">
-          <span class="chip-dot" id="gps-dot"></span>
-          <span id="gps-chip-text">GPS</span>
-        </div>
-        <button id="btn-sim-toggle" class="status-chip chip-action" title="Activar/Desactivar Simulador">
-          <span class="chip-icon">▶</span>
-          <span id="sim-chip-text">DEMO</span>
-        </button>
-        <button id="btn-fullscreen" class="status-chip chip-icon-only" title="Pantalla Completa">
-          ⛶
-        </button>
-      </div>
+      <div class="top-right"></div>
     </header>
 
     <!-- Main Split Layout (60% 3D Stage / 40% Panel) -->
@@ -86,7 +70,7 @@
           </div>
         </div>
 
-        <!-- Subtle top-left speed/gear overlay (optional speed) -->
+        <!-- Subtle top-left speed/gear + ergonomic vertical pilot status rail (far from map, close to driver!) -->
         <div class="stage-hud-top">
           <div id="hud-speed-block" class="hud-speed-block">
             <span id="hud-speed-val" class="hud-speed-val">0</span>
@@ -95,6 +79,23 @@
           <div id="hud-gear-badge" class="hud-gear-badge hidden" title="Marcha calculada por OBD-II">
             <span class="gear-label">MARCHA</span>
             <span id="hud-gear-val" class="gear-val">N</span>
+          </div>
+          <div class="stage-left-rail">
+            <button id="btn-obd-status" class="status-chip" title="Estado OBD-II BLE">
+              <span class="chip-dot" id="obd-dot"></span>
+              <span id="obd-chip-text">OBD</span>
+            </button>
+            <div id="gps-chip" class="status-chip" title="Estado GPS">
+              <span class="chip-dot" id="gps-dot"></span>
+              <span id="gps-chip-text">GPS</span>
+            </div>
+            <button id="btn-sim-toggle" class="status-chip chip-action" title="Activar/Desactivar Simulador">
+              <span class="chip-icon">▶</span>
+              <span id="sim-chip-text">DEMO</span>
+            </button>
+            <button id="btn-fullscreen" class="status-chip chip-icon-only" title="Pantalla Completa">
+              ⛶
+            </button>
           </div>
         </div>
 
@@ -145,9 +146,6 @@
             </button>
             <button id="btn-toggle-lights" class="ghost-btn active" title="Encender/Apagar silvines LED">
               ☀ LED
-            </button>
-            <button id="btn-hold-brake" class="ghost-btn" title="Mantén presionado para probar luces de freno">
-              ● Stops
             </button>
             <button id="btn-reset-cam" class="ghost-btn" title="Centrar cámara">
               ↺ Vista

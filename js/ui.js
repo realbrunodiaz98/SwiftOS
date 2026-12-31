@@ -62,7 +62,6 @@ export class UIController {
       hudGearVal: document.getElementById('hud-gear-val'),
       btnToggleTrips: document.getElementById('btn-toggle-trips'),
       btnToggleLights: document.getElementById('btn-toggle-lights'),
-      btnHoldBrake: document.getElementById('btn-hold-brake'),
       btnResetCam: document.getElementById('btn-reset-cam'),
 
       tripCard: document.getElementById('trip-card'),
@@ -277,18 +276,19 @@ export class UIController {
       }
     });
 
-    // Offline Map Zoom +/- buttons (3 levels: Lejos z14 / Normal z15 / Cerca z15x1.55)
+    // Offline Map Zoom +/- buttons (2 ultra-sharp Retina 2x levels: Lejos z15 / Cerca z16)
     const updateZoomBtns = () => {
-      const z = state.settings.mapZoomLevel ?? 1;
-      if (this.el.btnMapZoomIn) this.el.btnMapZoomIn.disabled = z >= 2;
+      const z = (state.settings.mapZoomLevel ?? 1) <= 0 ? 0 : 1;
+      if (this.el.btnMapZoomIn) this.el.btnMapZoomIn.disabled = z >= 1;
       if (this.el.btnMapZoomOut) this.el.btnMapZoomOut.disabled = z <= 0;
     };
     const changeMapZoom = (delta) => {
       if (!this.ambientMap) return;
-      const next = this.ambientMap.setZoomLevel((state.settings.mapZoomLevel ?? 1) + delta);
+      const cur = (state.settings.mapZoomLevel ?? 1) <= 0 ? 0 : 1;
+      const next = this.ambientMap.setZoomLevel(cur + delta);
       savePersisted();
       updateZoomBtns();
-      const labels = ['Zoom: Lejos (carretera)', 'Zoom: Normal', 'Zoom: Cerca (ciudad)'];
+      const labels = ['Zoom: Lejos (carretera)', 'Zoom: Cerca (ciudad)'];
       this.showToast(labels[next]);
     };
     this.el.btnMapZoomIn.addEventListener('click', () => changeMapZoom(1));
@@ -410,18 +410,6 @@ export class UIController {
       this.scene3d.updateAppearance();
       this.renderToyboxState();
     });
-
-    // Manual Brake Lights Press-and-Hold Test
-    const setBrakeTest = (on) => {
-      state.live.manualBrakeTest = on;
-      this.el.btnHoldBrake.classList.toggle('active', on);
-      this.renderLive();
-    };
-    this.el.btnHoldBrake.addEventListener('mousedown', () => setBrakeTest(true));
-    this.el.btnHoldBrake.addEventListener('mouseup', () => setBrakeTest(false));
-    this.el.btnHoldBrake.addEventListener('mouseleave', () => setBrakeTest(false));
-    this.el.btnHoldBrake.addEventListener('touchstart', (e) => { e.preventDefault(); setBrakeTest(true); });
-    this.el.btnHoldBrake.addEventListener('touchend', () => setBrakeTest(false));
 
     this.el.btnResetCam.addEventListener('click', () => this.scene3d.resetCamera());
 
@@ -808,9 +796,9 @@ export class UIController {
     this.el.hudGearBadge.classList.toggle('hidden', !obdActive);
     this.el.hudGearVal.textContent = state.obd.gear || 'N';
 
-    // GPS & Sim top chips
+    // GPS & Sim left rail chips (clean dot + "GPS", no redundant "OK"!)
     this.el.gpsDot.className = `chip-dot ${gpsActive ? 'on' : ''}`;
-    this.el.gpsChipText.textContent = gpsActive ? 'GPS OK' : 'GPS';
+    this.el.gpsChipText.textContent = 'GPS';
 
     this.el.btnSimToggle.classList.toggle('chip-sim', simulating);
     this.el.simChipText.textContent = simulating ? 'DEMO ON' : 'DEMO';

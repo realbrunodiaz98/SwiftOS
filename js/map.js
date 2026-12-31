@@ -121,7 +121,7 @@ export class AmbientMapController {
   }
 
   setZoomLevel(nextLevel) {
-    const clamped = Math.max(0, Math.min(2, nextLevel));
+    const clamped = Math.max(0, Math.min(1, nextLevel));
     state.settings.mapZoomLevel = clamped;
     this.needsRedraw = true;
     return clamped;
@@ -291,14 +291,12 @@ export class AmbientMapController {
     const pivotX = W * this.pivotXFrac;
     const pivotY = H * this.pivotYFrac;
 
-    // True HiDPI / Retina Tile Supersampling (like Google/Apple Maps!):
-    // Each 256px Esri tile is packed into 140 CSS px (~1:1 physical pixels on 2x FHD+ tablets!)
-    // - Level 0 (Lejos):  Zoom 15 tiles at 140px -> Zoom 14 visual scale at 2x Retina sharpness!
-    // - Level 1 (Normal): Zoom 16 tiles at 140px -> Zoom 15 visual scale at 2x Retina sharpness!
-    // - Level 2 (Cerca):  Zoom 16 tiles at 220px -> Close city view, still sharper than 256px!
-    const zoomLevel = state.settings.mapZoomLevel ?? 1;
+    // 2 Ultra-Sharp Retina 2x Zoom Levels (ZERO stretched blurry pixels!):
+    // - Level 0 (Lejos): Native Zoom 15 packed at 140px CSS -> highway scale at 2x Retina crispness!
+    // - Level 1 (Cerca): Native Zoom 16 packed at 140px CSS -> city street scale at 2x Retina crispness!
+    const zoomLevel = (state.settings.mapZoomLevel ?? 1) <= 0 ? 0 : 1;
     const zoom = zoomLevel === 0 ? 15 : 16;
-    const drawTilePx = zoomLevel === 2 ? 220 : 140;
+    const drawTilePx = 140;
 
     // Clean dark cockpit background matching #15171d
     ctx.fillStyle = '#12141a';

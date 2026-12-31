@@ -278,10 +278,10 @@ html, body {
   top: 56%;
 }
 
-/* Crisp unmasked Compass + Zoom +/- Controls floating cleanly on the right edge */
+/* Crisp unmasked Compass + Zoom +/- Controls floating cleanly at top-right of map (zero top chips!) */
 .map-overlay-controls {
   position: absolute;
-  top: 56px;
+  top: 18px;
   right: 18px;
   display: flex;
   flex-direction: column;
@@ -377,6 +377,29 @@ html, body {
   z-index: 26;
 }
 
+.stage-left-rail {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.stage-left-rail .status-chip {
+  height: 34px;
+  min-width: 72px;
+  justify-content: flex-start;
+  background: rgba(16, 20, 29, 0.72);
+}
+
+.stage-left-rail .chip-icon-only {
+  min-width: 38px;
+  width: 38px;
+  padding: 0;
+  justify-content: center;
+}
+
 .hud-speed-block {
   display: flex;
   align-items: baseline;
@@ -467,6 +490,11 @@ html, body {
 
 .panel-collapsed .stage-hud-bottom {
   right: 24px;
+}
+
+/* In driving 2/3-1/3 split with Map ON, keep ALL bottom buttons neatly inside the left 2/3 -> 100% pure map on the right! */
+.panel-collapsed.mode-driving.map-active .stage-hud-bottom {
+  right: calc(min(44vw, 560px) + 18px);
 }
 
 /* Tesla-Style Secondary Trips & Fuel Card (zero backdrop-filter over WebGL -> 2x faster on Android!) */
@@ -708,20 +736,26 @@ html, body {
 }
 
 @media (max-width: 1280px) {
-  .app-shell:not(.panel-collapsed) .ghost-btn:not(.ghost-park):not(.ghost-map) {
-    padding: 0 12px;
+  .app-shell:not(.panel-collapsed) .ghost-btn:not(.ghost-park):not(.ghost-map),
+  .app-shell.panel-collapsed.mode-driving.map-active .ghost-btn:not(.ghost-park):not(.ghost-map) {
+    padding: 0 13px;
     font-size: 13.5px;
   }
   .app-shell:not(.panel-collapsed) .ghost-park,
-  .app-shell:not(.panel-collapsed) .ghost-map {
+  .app-shell:not(.panel-collapsed) .ghost-map,
+  .app-shell.panel-collapsed.mode-driving.map-active .ghost-park,
+  .app-shell.panel-collapsed.mode-driving.map-active .ghost-map {
     width: 48px;
     height: 48px;
   }
-  .app-shell:not(.panel-collapsed) .ghost-btn {
+  .app-shell:not(.panel-collapsed) .ghost-btn,
+  .app-shell.panel-collapsed.mode-driving.map-active .ghost-btn {
     height: 48px;
   }
   .app-shell:not(.panel-collapsed) .stage-quick-btns,
-  .app-shell:not(.panel-collapsed) .stage-left-controls {
+  .app-shell:not(.panel-collapsed) .stage-left-controls,
+  .app-shell.panel-collapsed.mode-driving.map-active .stage-quick-btns,
+  .app-shell.panel-collapsed.mode-driving.map-active .stage-left-controls {
     gap: 6px;
   }
 }
@@ -730,12 +764,6 @@ html, body {
   border-color: rgba(147, 197, 253, 0.55);
   color: #e0f2fe;
   background: rgba(59, 130, 246, 0.22);
-}
-
-#btn-hold-brake.active {
-  border-color: rgba(255, 46, 67, 0.6);
-  color: #ff808d;
-  background: rgba(255, 30, 52, 0.22);
 }
 
 /* Fallback Offline */

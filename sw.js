@@ -1,12 +1,12 @@
-const CACHE_NAME = 'swiftos-v2.13.3';
+const CACHE_NAME = 'swiftos-v2.14.0';
 const MAP_CACHE_NAME = 'swiftos-map-tiles-v2';
 
 const LOCAL_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icons/icon-192.png?v=3',
-  './icons/icon-512.png?v=3',
+  './icons/icon-192.png?v=4',
+  './icons/icon-512.png?v=4',
   './suzuki_swift.glb',
   './css/styles.css',
   './js/state.js',
