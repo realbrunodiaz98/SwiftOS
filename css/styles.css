@@ -377,11 +377,11 @@ html, body {
   z-index: 26;
 }
 
-/* Discreet DEMO button tucked cleanly right above Menú */
+/* Discreet DEMO button cleanly aligned to left edge (24px), never crowds Trips card in driving split! */
 .chip-demo-float {
   position: absolute;
-  left: 88px;
-  bottom: 78px;
+  left: 24px;
+  bottom: 80px;
   height: 32px;
   padding: 0 13px;
   font-size: 11.5px;
@@ -392,13 +392,11 @@ html, body {
   transition: left 0.3s ease, bottom 0.3s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
-/* On narrower tablet widths when Trips card is visible beside left controls, lift DEMO cleanly above the card! */
-@media (max-width: 1280px) {
-  .app-shell.trips-visible.panel-collapsed.mode-driving.map-active .chip-demo-float,
-  .app-shell.trips-visible:not(.panel-collapsed) .chip-demo-float {
-    left: 24px;
-    bottom: 182px;
-  }
+/* Whenever Trips card occupies the left edge (driving 2/3 split or panel open), park DEMO cleanly above it! */
+.app-shell.trips-visible.panel-collapsed.mode-driving.map-active .chip-demo-float,
+.app-shell.trips-visible:not(.panel-collapsed) .chip-demo-float {
+  left: 24px;
+  bottom: 184px;
 }
 
 .hud-speed-block {
@@ -658,13 +656,15 @@ html, body {
   pointer-events: auto;
 }
 
-/* Slim symmetric stacked OBD + GPS status indicators centered neatly in bottom bar */
+/* Symmetric OBD + GPS status pills centered in bottom bar:
+   - Parked 360° (wide bottom bar): side-by-side horizontal
+   - Driving 2/3 split or panel open (compact bottom bar): stacked vertically! */
 .stage-center-status {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 10px;
   pointer-events: auto;
 }
 
@@ -672,18 +672,32 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  width: 66px;
-  height: 24px;
+  gap: 7px;
+  width: 78px;
+  height: 36px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.13);
   background: rgba(16, 20, 29, 0.86);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   transition: all 0.18s ease;
+}
+
+.mode-driving .stage-center-status,
+.app-shell:not(.panel-collapsed) .stage-center-status {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mode-driving .mini-status-pill,
+.app-shell:not(.panel-collapsed) .mini-status-pill {
+  width: 66px;
+  height: 23px;
+  gap: 6px;
+  font-size: 10.5px;
 }
 
 button.mini-status-pill {
@@ -1815,15 +1829,15 @@ button.mini-status-pill:hover {
   color: var(--text-primary);
 }
 
-/* Toast */
+/* Toast (tucked cleanly under centered clock so it never covers bottom OBD/GPS pills!) */
 .toast {
   position: fixed;
-  bottom: 22px;
+  top: 62px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 10px 18px;
+  padding: 9px 18px;
   border-radius: 999px;
-  background: rgba(20, 26, 38, 0.96);
+  background: rgba(20, 26, 38, 0.94);
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
   font-size: 12.5px;
