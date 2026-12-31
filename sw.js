@@ -1,4 +1,4 @@
-const CACHE_NAME = 'swiftos-v2.14.4';
+const CACHE_NAME = 'swiftos-v2.15.0';
 const MAP_CACHE_NAME = 'swiftos-map-tiles-v2';
 
 const LOCAL_ASSETS = [

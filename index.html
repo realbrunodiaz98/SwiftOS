@@ -250,7 +250,7 @@
 
         <!-- STOPPED / FULL STUDIO VIEW -->
         <div id="view-studio" class="panel-view">
-          <!-- Sub-view 1: TOYBOX (Zero-scroll minimalist layout with color dots for Paint, Rims, Interior & Glass!) -->
+          <!-- Sub-view 1: TOYBOX (Balanced full-panel layout: bigger color dots below titles, black accents, headlight/fog tones, Plate pinned at bottom!) -->
           <div id="tab-toybox" class="tab-content active">
             <div class="tab-header">
               <h2>Toybox</h2>
@@ -275,8 +275,12 @@
             </div>
 
             <div class="control-group">
-              <label class="group-label">ESTILO</label>
+              <label class="group-label">ESTILO Y DETALLES NEGROS</label>
               <div id="wrap-options" class="chip-grid four-col"></div>
+              <div class="chip-grid two-col">
+                <button id="btn-black-mirrors" class="option-chip active">Espejos Negros</button>
+                <button id="btn-black-handles" class="option-chip active">Manijas Negras</button>
+              </div>
             </div>
 
             <div class="control-group">
@@ -285,26 +289,31 @@
             </div>
 
             <div class="control-group">
-              <div class="group-header-inline">
-                <label class="group-label">RINES</label>
-                <div id="rim-options" class="rim-dot-row" title="Color de rines"></div>
-              </div>
+              <label class="group-label">RINES</label>
+              <div id="rim-options" class="color-dot-bar" title="Color de rines"></div>
               <div id="rim-style-options" class="chip-grid five-col"></div>
             </div>
 
             <div class="control-group">
-              <div class="group-header-inline">
-                <label class="group-label">INTERIOR</label>
-                <div id="interior-options" class="rim-dot-row" title="Color de interior"></div>
-              </div>
+              <label class="group-label">INTERIOR</label>
+              <div id="interior-options" class="color-dot-bar" title="Color de interior"></div>
             </div>
 
             <div class="control-group">
-              <div class="group-header-inline">
-                <label class="group-label">VIDRIOS</label>
-                <div id="glass-tint-options" class="rim-dot-row" title="Color de polarizado"></div>
-              </div>
+              <label class="group-label">VIDRIOS</label>
               <div id="glass-options" class="chip-grid two-col"></div>
+              <div id="glass-tint-options" class="color-dot-bar" title="Color de polarizado"></div>
+            </div>
+
+            <div class="lights-tone-grid">
+              <div class="control-group">
+                <label class="group-label">SILVINES</label>
+                <div id="headlight-tone-options" class="color-dot-bar compact" title="Tono de silvines LED"></div>
+              </div>
+              <div class="control-group">
+                <label class="group-label">NEBLINERAS</label>
+                <div id="fog-tone-options" class="color-dot-bar compact" title="Tono de neblineras"></div>
+              </div>
             </div>
 
             <div class="control-group plate-group">

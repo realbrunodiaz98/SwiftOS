@@ -1,5 +1,5 @@
 // SwiftOS 3D Engine — Tesla Model 3 v12 Studio Stage + Real Suzuki Swift (GLB)
-import { state, RIM_OPTIONS, INTERIOR_OPTIONS, GLASS_TINT_OPTIONS } from './state.js';
+import { state, RIM_OPTIONS, INTERIOR_OPTIONS, GLASS_TINT_OPTIONS, HEADLIGHT_TONES, FOG_TONES } from './state.js';
 
 let THREE = null;
 let GLTFLoader = null;
@@ -43,12 +43,18 @@ export class SwiftScene3D {
     this.carGroup = null;
     this.modelWrapper = null;
     this.bodyMaterial = null;
+    this.bodyMesh = null;
+    this.glossBlackTrimMat = null;
     this.roofMaterial = null;
     this.rimMaterial = null;
     this.seatMaterial = null;
     this.interiorTrimMaterial = null;
     this.glassMaterial = null;
     this.headlightGlassMat = null;
+    this.headlightHaloMats = [];
+    this.headlightPoolMat = null;
+    this.fogBulbMat = null;
+    this.fogHaloMats = [];
     this.rimMaterials = [];
     this.rimStyleGroups = []; // { ysport, aero, star5, mesh, classic } per wheel
     this.tireSidewallGroups = []; // { whiteline, whitewall } per wheel
@@ -764,8 +770,127 @@ export class SwiftScene3D {
     }
 
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    mesh.geometry = geo;
-    mesh.material = this.bodyMaterial;
+
+    // Separate exact 3D connected islands for Side Mirrors (2x ~475 tris) & Door Handles (4x ~68 tris)
+    // so they can toggle cleanly between Body Paint and Piano Gloss Black with ZERO bleed onto the doors!
+    this.glossBlackTrimMat = new THREE.MeshPhysicalMaterial({
+      color: 0x090b10,
+      metalness: 0.25,
+      roughness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.35
+    });
+
+    if (geo.index) {
+      const idxArr = geo.index.array;
+      const tCount = Math.floor(idxArr.length / 3);
+      const parent = new Int32Array(count);
+      const keyMap = new Map();
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+      const worldX = new Float32Array(count);
+      const worldY = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        vWorld.fromBufferAttribute(pos, i).applyMatrix4(matWorld);
+        worldX[i] = vWorld.x;
+        worldY[i] = vWorld.y;
+        if (vWorld.x < minX) minX = vWorld.x;
+        if (vWorld.x > maxX) maxX = vWorld.x;
+        if (vWorld.y < minY) minY = vWorld.y;
+        if (vWorld.y > maxY) maxY = vWorld.y;
+        const kx = Math.round(pos.getX(i) * 500);
+        const ky = Math.round(pos.getY(i) * 500);
+        const kz = Math.round(pos.getZ(i) * 500);
+        const key = `${kx},${ky},${kz}`;
+        const existing = keyMap.get(key);
+        if (existing === undefined) {
+          keyMap.set(key, i);
+          parent[i] = i;
+        } else {
+          parent[i] = existing;
+        }
+      }
+
+      const find = (x) => {
+        let r = x;
+        while (parent[r] !== r) r = parent[r];
+        while (parent[x] !== r) { const nx = parent[x]; parent[x] = r; x = nx; }
+        return r;
+      };
+      const unite = (a, b) => {
+        const ra = find(a), rb = find(b);
+        if (ra !== rb) parent[ra] = rb;
+      };
+
+      for (let t = 0; t < tCount; t++) {
+        const a = idxArr[t * 3], b = idxArr[t * 3 + 1], c = idxArr[t * 3 + 2];
+        unite(a, b);
+        unite(b, c);
+      }
+
+      const islands = new Map();
+      for (let t = 0; t < tCount; t++) {
+        const rootId = find(idxArr[t * 3]);
+        let st = islands.get(rootId);
+        if (!st) {
+          st = { tris: 0, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+          islands.set(rootId, st);
+        }
+        st.tris++;
+        for (let k = 0; k < 3; k++) {
+          const vi = idxArr[t * 3 + k];
+          if (worldX[vi] < st.minX) st.minX = worldX[vi];
+          if (worldX[vi] > st.maxX) st.maxX = worldX[vi];
+          if (worldY[vi] < st.minY) st.minY = worldY[vi];
+          if (worldY[vi] > st.maxY) st.maxY = worldY[vi];
+        }
+      }
+
+      const spanX = Math.max(0.01, maxX - minX);
+      const spanY = Math.max(0.01, maxY - minY);
+      const mirrorRoots = new Set();
+      const handleRoots = new Set();
+      for (const [rootId, st] of islands.entries()) {
+        const nx0 = (st.minX - minX) / spanX;
+        const nx1 = (st.maxX - minX) / spanX;
+        const ny0 = (st.minY - minY) / spanY;
+        const ny1 = (st.maxY - minY) / spanY;
+        if (st.tris >= 400 && st.tris <= 550 && (nx0 < 0.16 || nx1 > 0.84)) {
+          mirrorRoots.add(rootId);
+        } else if (st.tris >= 50 && st.tris <= 90 && ny0 > 0.45 && ny1 < 0.66) {
+          handleRoots.add(rootId);
+        }
+      }
+
+      const bodyTris = [];
+      const mirrorTris = [];
+      const handleTris = [];
+      for (let t = 0; t < tCount; t++) {
+        const a = idxArr[t * 3], b = idxArr[t * 3 + 1], c = idxArr[t * 3 + 2];
+        const rootId = find(a);
+        if (mirrorRoots.has(rootId)) mirrorTris.push(a, b, c);
+        else if (handleRoots.has(rootId)) handleTris.push(a, b, c);
+        else bodyTris.push(a, b, c);
+      }
+
+      const sortedIdx = new Uint32Array(bodyTris.length + mirrorTris.length + handleTris.length);
+      sortedIdx.set(bodyTris, 0);
+      sortedIdx.set(mirrorTris, bodyTris.length);
+      sortedIdx.set(handleTris, bodyTris.length + mirrorTris.length);
+      geo.setIndex(new THREE.BufferAttribute(sortedIdx, 1));
+      geo.clearGroups();
+      geo.addGroup(0, bodyTris.length, 0);
+      geo.addGroup(bodyTris.length, mirrorTris.length, 1);
+      geo.addGroup(bodyTris.length + mirrorTris.length, handleTris.length, 2);
+
+      mesh.geometry = geo;
+      mesh.material = [this.bodyMaterial, this.bodyMaterial, this.bodyMaterial];
+    } else {
+      mesh.geometry = geo;
+      mesh.material = this.bodyMaterial;
+    }
+    this.bodyMesh = mesh;
 
     // Pre-build 100% REAL 3D Comic Ink Lines + Inverted-Hull Silhouette Outline (zero fake 2D lines!)
     // Threshold 13.5° cleanly traces the real hood diagonals from windshield to grille, door seams & arches!
@@ -1150,20 +1275,23 @@ export class SwiftScene3D {
     const xFog = carSize.x * 0.312;
 
     const fogBulbMat = new THREE.MeshBasicMaterial({ color: 0xf4f9ff, toneMapped: false });
+    this.fogBulbMat = fogBulbMat;
+    this.headlightHaloMats = [];
+    this.fogHaloMats = [];
 
     [-1, 1].forEach((side) => {
       // Intense crisp LED glow centered directly over each headlight lens
-      const halo = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: ledGlowTex,
-          color: 0xeef6ff,
-          transparent: true,
-          opacity: 0.78,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          toneMapped: false
-        })
-      );
+      const haloMat = new THREE.SpriteMaterial({
+        map: ledGlowTex,
+        color: 0xeef6ff,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false
+      });
+      this.headlightHaloMats.push(haloMat);
+      const halo = new THREE.Sprite(haloMat);
       halo.position.set(side * xHead, yHead, zHead + 0.02);
       halo.scale.set(0.52, 0.35, 1);
       this.headlightGroup.add(halo);
@@ -1174,17 +1302,17 @@ export class SwiftScene3D {
       fogBulb.position.set(side * xFog, yFog, zFog + 0.016);
       this.headlightGroup.add(fogBulb);
 
-      const fogHalo = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: fogGlowTex,
-          color: 0xeef6ff,
-          transparent: true,
-          opacity: 0.70,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          toneMapped: false
-        })
-      );
+      const fogHaloMat = new THREE.SpriteMaterial({
+        map: fogGlowTex,
+        color: 0xeef6ff,
+        transparent: true,
+        opacity: 0.70,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false
+      });
+      this.fogHaloMats.push(fogHaloMat);
+      const fogHalo = new THREE.Sprite(fogHaloMat);
       fogHalo.position.set(side * xFog, yFog, zFog + 0.045);
       fogHalo.scale.set(0.25, 0.22, 1);
       this.headlightGroup.add(fogHalo);
@@ -1214,20 +1342,19 @@ export class SwiftScene3D {
 
     const poolTex = new THREE.CanvasTexture(poolCanvas);
     poolTex.colorSpace = THREE.SRGBColorSpace;
-    const poolMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.8, 5.2),
-      new THREE.MeshBasicMaterial({
-        map: poolTex,
-        transparent: true,
-        opacity: 0.88,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -3,
-        polygonOffsetUnits: -3,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false
-      })
-    );
+    this.headlightPoolMat = new THREE.MeshBasicMaterial({
+      map: poolTex,
+      color: 0xeef6ff,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false
+    });
+    const poolMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 5.2), this.headlightPoolMat);
     poolMesh.rotation.x = -Math.PI / 2;
     poolMesh.position.set(0, 0.011, carBox.max.z + 1.05);
     poolMesh.renderOrder = 3;
@@ -1635,13 +1762,38 @@ export class SwiftScene3D {
       this.glassMaterial.needsUpdate = true;
     }
 
-    // Modern LED Headlights visibility + crisp intense headlight lens emissive
+    // Blackout Accent Trim: Side Mirrors & 4 Door Handles (independent piano gloss black!)
+    if (this.bodyMesh && Array.isArray(this.bodyMesh.material) && this.glossBlackTrimMat) {
+      this.bodyMesh.material[1] = state.toybox.blackMirrors ? this.glossBlackTrimMat : this.bodyMaterial;
+      this.bodyMesh.material[2] = state.toybox.blackHandles ? this.glossBlackTrimMat : this.bodyMaterial;
+    }
+
+    // Modern LED Headlights & Fog Lamps Tone + visibility
     const ledsOn = state.toybox.headlightsOn !== false;
+    const headTone = HEADLIGHT_TONES.find((t) => t.id === (state.toybox.headlightToneId || 'ice')) || HEADLIGHT_TONES[0];
+    const fogTone = FOG_TONES.find((t) => t.id === (state.toybox.fogToneId || 'white')) || FOG_TONES[0];
+
     if (this.headlightGroup) {
       this.headlightGroup.visible = ledsOn;
     }
     if (this.headlightGlassMat) {
-      this.headlightGlassMat.emissiveIntensity = ledsOn ? 0.42 : 0.03;
+      this.headlightGlassMat.emissive.set(headTone.emissive);
+      this.headlightGlassMat.emissiveIntensity = ledsOn ? 0.44 : 0.03;
+    }
+    for (const m of this.headlightHaloMats) {
+      m.color.set(headTone.color);
+    }
+    if (this.headlightPoolMat) {
+      this.headlightPoolMat.color.set(headTone.color);
+    }
+    if (this.frontBeamLight) {
+      this.frontBeamLight.color.set(headTone.beam);
+    }
+    if (this.fogBulbMat) {
+      this.fogBulbMat.color.set(fogTone.color);
+    }
+    for (const m of this.fogHaloMats) {
+      m.color.set(fogTone.halo);
     }
 
     this.updatePlateTexture(plate);

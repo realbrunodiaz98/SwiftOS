@@ -53,6 +53,22 @@ export const GLASS_TINT_OPTIONS = [
   { id: 'gold', name: 'Ámbar', swatch: '#d97706', color: '#6b3e08', opacity: 0.70 }
 ];
 
+export const HEADLIGHT_TONES = [
+  { id: 'ice', name: 'Blanco Hielo', swatch: '#eef6ff', color: '#eef6ff', emissive: '#dceeff', beam: '#dcecff' },
+  { id: 'warm', name: 'Cálido', swatch: '#ffe7ad', color: '#fff1cc', emissive: '#ffe099', beam: '#ffe4a8' },
+  { id: 'xenon', name: 'Azul Xenón', swatch: '#60b4ff', color: '#7cc4ff', emissive: '#4da8ff', beam: '#5eb4ff' },
+  { id: 'jdm', name: 'Amarillo JDM', swatch: '#ffd426', color: '#ffd83b', emissive: '#ffc400', beam: '#ffd024' },
+  { id: 'purple', name: 'Violeta', swatch: '#c084fc', color: '#c88cff', emissive: '#a855f7', beam: '#b874ff' }
+];
+
+export const FOG_TONES = [
+  { id: 'white', name: 'Blanco LED', swatch: '#f4f9ff', color: '#f4f9ff', halo: '#eef6ff' },
+  { id: 'jdm', name: 'Amarillo JDM', swatch: '#ffd426', color: '#ffd82e', halo: '#ffc400' },
+  { id: 'amber', name: 'Ámbar', swatch: '#ff8c1a', color: '#ff9426', halo: '#ff7700' },
+  { id: 'blue', name: 'Azul Hielo', swatch: '#60b4ff', color: '#78c2ff', halo: '#3b9eff' },
+  { id: 'red', name: 'Rojo', swatch: '#ff3b4e', color: '#ff4757', halo: '#ff1e36' }
+];
+
 export const RIM_STYLE_OPTIONS = [
   { id: 'ysport', name: 'Y-Sport' },
   { id: 'aero', name: 'Aero M3' },
@@ -142,6 +158,10 @@ function createDefaultPersisted() {
       interiorId: 'white', // black | white | tan | red | navy | cream
       glassId: 'tinted', // clear | tinted
       glassTintId: 'dark', // dark | red | blue | green | purple | gold
+      headlightToneId: 'ice', // ice | warm | xenon | jdm | purple
+      fogToneId: 'white', // white | jdm | amber | blue | red
+      blackMirrors: true,
+      blackHandles: true,
       headlightsOn: true,
       plate: 'P-SWIFT'
     },

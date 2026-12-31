@@ -9,6 +9,8 @@ import {
   INTERIOR_OPTIONS,
   GLASS_OPTIONS,
   GLASS_TINT_OPTIONS,
+  HEADLIGHT_TONES,
+  FOG_TONES,
   savePersisted,
   notify,
   computeK12BHealth,
@@ -111,12 +113,16 @@ export class UIController {
       customColorHex: document.getElementById('custom-color-hex'),
       finishBtns: document.querySelectorAll('[data-finish-type]'),
       wrapOptions: document.getElementById('wrap-options'),
+      btnBlackMirrors: document.getElementById('btn-black-mirrors'),
+      btnBlackHandles: document.getElementById('btn-black-handles'),
       tireOptions: document.getElementById('tire-options'),
       rimStyleOptions: document.getElementById('rim-style-options'),
       rimOptions: document.getElementById('rim-options'),
       interiorOptions: document.getElementById('interior-options'),
       glassOptions: document.getElementById('glass-options'),
       glassTintOptions: document.getElementById('glass-tint-options'),
+      headlightToneOptions: document.getElementById('headlight-tone-options'),
+      fogToneOptions: document.getElementById('fog-tone-options'),
       plateInput: document.getElementById('plate-input'),
 
       healthOverallBadge: document.getElementById('health-overall-badge'),
@@ -209,9 +215,23 @@ export class UIController {
       <button class="option-chip" data-glass="${g.id}">${g.name}</button>
     `).join('');
 
-    // Glass Tint Color Dots (6 tint shades inline beside VIDRIOS!)
+    // Glass Tint Color Dots (6 tint shades below VIDRIOS!)
     this.el.glassTintOptions.innerHTML = GLASS_TINT_OPTIONS.map((t) => `
       <button class="rim-dot" data-glass-tint="${t.id}" title="Polarizado: ${t.name}" aria-label="${t.name}">
+        <span class="rim-dot-core" style="background:${t.swatch}"></span>
+      </button>
+    `).join('');
+
+    // Headlight LED Tone Dots (SILVINES)
+    this.el.headlightToneOptions.innerHTML = HEADLIGHT_TONES.map((t) => `
+      <button class="rim-dot" data-head-tone="${t.id}" title="Silvines: ${t.name}" aria-label="${t.name}">
+        <span class="rim-dot-core" style="background:${t.swatch}"></span>
+      </button>
+    `).join('');
+
+    // Fog Lamp Tone Dots (NEBLINERAS)
+    this.el.fogToneOptions.innerHTML = FOG_TONES.map((t) => `
+      <button class="rim-dot" data-fog-tone="${t.id}" title="Neblineras: ${t.name}" aria-label="${t.name}">
         <span class="rim-dot-core" style="background:${t.swatch}"></span>
       </button>
     `).join('');
@@ -454,7 +474,10 @@ export class UIController {
       if (!btn) return;
       const chosen = btn.dataset.wrap;
       state.toybox.wrap = chosen;
-      if (chosen === 'cruisin') {
+      if (chosen === 'contrast_roof') {
+        state.toybox.blackMirrors = true;
+        state.toybox.blackHandles = true;
+      } else if (chosen === 'cruisin') {
         // Complete Radiator Springs Cruisin' look: Candy Pearl Red + Whitewall Tires + Classic Red/Chrome Rims!
         state.toybox.presetId = 'suzuki_red';
         state.toybox.color = '#b80c1c';
@@ -462,6 +485,8 @@ export class UIController {
         state.toybox.tireId = 'whitewall';
         state.toybox.rimStyleId = 'classic';
         state.toybox.rimId = 'red';
+        state.toybox.blackMirrors = false;
+        state.toybox.blackHandles = false;
       } else if (chosen === 'comic_gti') {
         state.toybox.finish = 'matte';
         if (state.toybox.presetId === 'liquid_chrome' || state.toybox.presetId === 'chameleon') {
@@ -469,6 +494,21 @@ export class UIController {
           state.toybox.color = '#d41324';
         }
       }
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Black Mirrors & Black Door Handles toggles
+    this.el.btnBlackMirrors.addEventListener('click', () => {
+      state.toybox.blackMirrors = !state.toybox.blackMirrors;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    this.el.btnBlackHandles.addEventListener('click', () => {
+      state.toybox.blackHandles = !state.toybox.blackHandles;
       savePersisted();
       this.scene3d.updateAppearance();
       this.renderToyboxState();
@@ -530,6 +570,28 @@ export class UIController {
       if (!btn) return;
       state.toybox.glassId = 'tinted';
       state.toybox.glassTintId = btn.dataset.glassTint;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Headlight Tone Dots (auto-turns LEDs ON!)
+    this.el.headlightToneOptions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-head-tone]');
+      if (!btn) return;
+      state.toybox.headlightToneId = btn.dataset.headTone;
+      state.toybox.headlightsOn = true;
+      savePersisted();
+      this.scene3d.updateAppearance();
+      this.renderToyboxState();
+    });
+
+    // Toybox: Fog Lamp Tone Dots (auto-turns LEDs ON!)
+    this.el.fogToneOptions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fog-tone]');
+      if (!btn) return;
+      state.toybox.fogToneId = btn.dataset.fogTone;
+      state.toybox.headlightsOn = true;
       savePersisted();
       this.scene3d.updateAppearance();
       this.renderToyboxState();
@@ -761,6 +823,8 @@ export class UIController {
     this.el.wrapOptions.querySelectorAll('[data-wrap]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.wrap === state.toybox.wrap);
     });
+    this.el.btnBlackMirrors.classList.toggle('active', !!state.toybox.blackMirrors);
+    this.el.btnBlackHandles.classList.toggle('active', !!state.toybox.blackHandles);
     this.el.tireOptions.querySelectorAll('[data-tire]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tire === (state.toybox.tireId || 'black'));
     });
@@ -780,6 +844,12 @@ export class UIController {
     this.el.glassTintOptions.classList.toggle('muted', !isTinted);
     this.el.glassTintOptions.querySelectorAll('[data-glass-tint]').forEach((btn) => {
       btn.classList.toggle('active', isTinted && btn.dataset.glassTint === (state.toybox.glassTintId || 'dark'));
+    });
+    this.el.headlightToneOptions.querySelectorAll('[data-head-tone]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.headTone === (state.toybox.headlightToneId || 'ice'));
+    });
+    this.el.fogToneOptions.querySelectorAll('[data-fog-tone]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.fogTone === (state.toybox.fogToneId || 'white'));
     });
     this.el.btnToggleLights.classList.toggle('active', state.toybox.headlightsOn !== false);
     if (document.activeElement !== this.el.plateInput) {

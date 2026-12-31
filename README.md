@@ -4,7 +4,7 @@
 
 ---
 
-## Características principales (v2.14.4)
+## Características principales (v2.15.0)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
 - **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs Mali) y halo ambiental dinámico del color de tu carro.
@@ -26,11 +26,12 @@
 - **100% offline y 0% impacto en FPS:** renderizado en `<canvas>` 2D liviano (Esri *World Dark Gray Base*, 0 API keys). Desde **Sensores → Mapa offline → Descargar** (con Wi-Fi, ~2 MB) guardás ~26×26 km en un caché persistente (`swiftos-map-tiles-v2`) que no se borra al actualizar Swift OS.
 
 ### 3. Toybox y Menú Minimalista (Cero Scroll en Tablet)
-- **Toybox en 1 sola vista sin scroll:** 12 bolitas de pintura + color libre HEX + 4 acabados (**Brillo**, **Mate**, **Cromo**, **Tornasol**).
-- **Estilo:** `Limpio`, `Techo Negro`, **`Cruisin' 95`** (pintura perlada *metal flake* con moldura lateral y rayo dorado) y **`Cómic GTI`** (sombreado ilustrado + trazos negros 3D reales).
-- **Llantas y Rines:** `Negras`, `Línea Blanca` y `Cara Blanca`; **5 diseños de rines 3D** (`Y-Sport`, `Aero M3`, `5-Star`, `Mesh`, `Clásico`) + **5 bolitas metálicas de color** inline (`Plata`, `Negro`, `Bronce`, `Cromo`, `Rojo`).
-- **Interior con 6 bolitas de color:** `Negro`, `Blanco`, `Camel`, `Rojo`, `Azul` y `Crema`.
-- **Vidrios (`Cristal` | `Polarizado`) + 6 colores de polarizado en bolitas:** `Negro`, `Rojo`, `Azul`, `Verde`, `Morado` y `Ámbar`.
+- **Toybox equilibrado en 1 sola vista sin scroll (con `PLACA` fija al fondo):** 12 bolitas de pintura + color libre HEX + 4 acabados (**Brillo**, **Mate**, **Cromo**, **Tornasol**).
+- **Estilo y Detalles Negros 3D exactos:** `Limpio`, `Techo Negro`, **`Cruisin' 95`** y **`Cómic GTI`**, más toggles independientes para pintar en **negro piano brillante los retrovisores (`Espejos Negros`) y las 4 manijas (`Manijas Negras`)** aislados a nivel de malla 3D.
+- **Llantas y Rines:** `Negras`, `Línea Blanca` y `Cara Blanca`; 5 bolitas grandes de color de rines debajo del título (`Plata`, `Negro`, `Bronce`, `Cromo`, `Rojo`) + 5 diseños 3D (`Y-Sport`, `Aero M3`, `5-Star`, `Mesh`, `Clásico`).
+- **Interior (6 bolitas grandes debajo del título):** `Negro`, `Blanco`, `Camel`, `Rojo`, `Azul` y `Crema`.
+- **Vidrios (`Cristal` | `Polarizado`) + 6 bolitas grandes de polarizado:** `Negro`, `Rojo`, `Azul`, `Verde`, `Morado` y `Ámbar`.
+- **Iluminación personalizable en bolitas:** 5 tonos de **`SILVINES`** (`Blanco Hielo`, `Cálido`, `Azul Xenón`, `Amarillo JDM`, `Violeta`) y 5 tonos de **`NEBLINERAS`** (`Blanco LED`, `Amarillo JDM`, `Ámbar`, `Azul Hielo`, `Rojo`).
 - **Menú ultra limpio:** pestañas `Toybox` | `Salud` (`Motor` / `Servicios`) | `Sensores`, con textos reducidos al mínimo.
 
 ### 4. Viajes, gasolina y odómetro de precisión

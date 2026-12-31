@@ -1247,7 +1247,7 @@ button.mini-status-pill:hover {
 .tab-content.active {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .tab-header {
@@ -1338,8 +1338,8 @@ button.mini-status-pill:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 35px;
+  height: 35px;
   padding: 0;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.03);
@@ -1375,39 +1375,51 @@ button.mini-status-pill:hover {
   background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 35%, #a855f7 68%, #ec4899 100%) !important;
 }
 
-/* Color Dots Row (inline beside RINES, INTERIOR & VIDRIOS labels!) */
-.rim-dot-row {
+/* Larger Organized Color Dot Bars placed neatly BELOW each section label! */
+.color-dot-bar {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 10px;
+  padding: 2px 0;
   transition: opacity 0.2s ease;
 }
 
-.rim-dot-row.muted {
-  opacity: 0.35;
+.color-dot-bar.compact {
+  gap: 7px;
+}
+
+.color-dot-bar.muted {
+  opacity: 0.32;
 }
 
 .rim-dot {
-  width: 24px;
-  height: 24px;
+  width: 29px;
+  height: 29px;
   border-radius: 50%;
-  padding: 2px;
+  padding: 2.5px;
   border: 1.5px solid rgba(255, 255, 255, 0.16);
-  background: transparent;
+  background: rgba(255, 255, 255, 0.03);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.color-dot-bar.compact .rim-dot {
+  width: 25px;
+  height: 25px;
+  padding: 2px;
 }
 
 .rim-dot:hover {
   transform: scale(1.1);
+  border-color: rgba(255, 255, 255, 0.42);
 }
 
 .rim-dot.active {
   border-color: #ffffff;
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.36);
   transform: scale(1.08);
 }
 
@@ -1415,7 +1427,13 @@ button.mini-status-pill:hover {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.lights-tone-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 .custom-paint-row {
@@ -1496,7 +1514,7 @@ button.mini-status-pill:hover {
 }
 
 .option-chip {
-  height: 34px;
+  height: 31px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hairline);
   background: rgba(255, 255, 255, 0.025);
@@ -1520,6 +1538,9 @@ button.mini-status-pill:hover {
 }
 
 .plate-group {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
