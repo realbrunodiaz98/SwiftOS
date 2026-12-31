@@ -4,7 +4,7 @@
 
 ---
 
-## Características principales (v2.13.2)
+## Características principales (v2.13.3)
 
 ### 1. Escenario 3D en tiempo real del Suzuki Swift
 - **Modelo 3D real (`suzuki_swift.glb`)** con pintura automotriz bicapa PBR, piso negro reflejante de estudio (optimizado sin parpadeos en GPUs Mali) y halo ambiental dinámico del color de tu carro.
@@ -20,7 +20,7 @@
 ### 2. Mapa Ambiental Offline estilo Tesla v12 + Brújula y Zoom
 - **Split automático en marcha (2/3 Swift + 1/3 Mapa):** al rodar con el menú oculto, el Swift, el carril y la tarjeta de viajes se deslizan suavemente al centro de los **2/3 izquierdos** mientras el **1/3 derecho completo** muestra el mapa oscuro fundido sin bordes duros. Al parquear (`P` / 360°), el Swift vuelve al centro y el mapa se contrae a la esquina superior derecha.
 - **Calles de alto contraste para luz de día:** calibrado ópticamente para mantener el negro profundo `#15171d` mientras las calles resaltan en gris plata brillante incluso bajo el sol del mediodía.
-- **Brújula minimalista y Zoom `+`/`−` nativo 100% offline:** dial circular giratorio con aguja al Norte real y rumbo cardinal (`N`, `NE`, `E`, `SE`, `S`, `SO`, `O`, `NO`), más 3 niveles de zoom nativos 1:1 a resolución Retina (`Lejos z14`, `Normal z15`, `Cerca z16`).
+- **Brújula minimalista y Zoom `+`/`−` Retina 2× 100% offline:** dial circular giratorio con aguja al Norte real y rumbo cardinal (`N`, `NE`, `E`, `SE`, `S`, `SO`, `O`, `NO`), más 3 niveles de zoom con *supersampling* HiDPI (cuadros de 256 px empaquetados a 140 px CSS para nitidez real 1:1 en tablets FHD+).
 - **Flechita azul con estela suave** que rota automáticamente según tu rumbo (*heading-up*) y botón discreto para encenderlo o apagarlo.
 - **100% offline y 0% impacto en FPS:** renderizado en `<canvas>` 2D liviano (Esri *World Dark Gray Base*, 0 API keys). Desde **Sensores → Mapa offline → Descargar** (con Wi-Fi, ~2 MB) guardás ~26×26 km en un caché persistente (`swiftos-map-tiles-v2`) que no se borra al actualizar Swift OS.
 

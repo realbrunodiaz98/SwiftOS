@@ -49,7 +49,7 @@ export class AmbientMapController {
     this.ctx = canvasEl ? canvasEl.getContext('2d', { alpha: false }) : null;
 
     this.tileMem = new Map(); // url -> { status: 'loading'|'ok'|'err', img }
-    this.maxMemTiles = 84;
+    this.maxMemTiles = 160;
 
     // Smoothly interpolated map camera state
     this.dispLat = state.settings.lastLat ?? DEFAULT_LAT;
@@ -291,10 +291,14 @@ export class AmbientMapController {
     const pivotX = W * this.pivotXFrac;
     const pivotY = H * this.pivotYFrac;
 
-    // 3 Native 1:1 crisp zoom levels (ZERO blurry digital stretching!):
-    // 0 = Lejos (native z14), 1 = Normal (native z15), 2 = Cerca (native z16!)
+    // True HiDPI / Retina Tile Supersampling (like Google/Apple Maps!):
+    // Each 256px Esri tile is packed into 140 CSS px (~1:1 physical pixels on 2x FHD+ tablets!)
+    // - Level 0 (Lejos):  Zoom 15 tiles at 140px -> Zoom 14 visual scale at 2x Retina sharpness!
+    // - Level 1 (Normal): Zoom 16 tiles at 140px -> Zoom 15 visual scale at 2x Retina sharpness!
+    // - Level 2 (Cerca):  Zoom 16 tiles at 220px -> Close city view, still sharper than 256px!
     const zoomLevel = state.settings.mapZoomLevel ?? 1;
-    const zoom = zoomLevel === 0 ? 14 : zoomLevel === 2 ? 16 : 15;
+    const zoom = zoomLevel === 0 ? 15 : 16;
+    const drawTilePx = zoomLevel === 2 ? 220 : 140;
 
     // Clean dark cockpit background matching #15171d
     ctx.fillStyle = '#12141a';
@@ -303,8 +307,8 @@ export class AmbientMapController {
     const centerTile = latLonToTileFloat(this.dispLat, this.dispLon, zoom);
     const cxTile = Math.floor(centerTile.x);
     const cyTile = Math.floor(centerTile.y);
-    const fracX = (centerTile.x - cxTile) * TILE_SIZE;
-    const fracY = (centerTile.y - cyTile) * TILE_SIZE;
+    const fracX = (centerTile.x - cxTile) * drawTilePx;
+    const fracY = (centerTile.y - cyTile) * drawTilePx;
 
     ctx.save();
     ctx.translate(pivotX, pivotY);
@@ -314,23 +318,25 @@ export class AmbientMapController {
     // Draw subtle dark radar grid as fallback under tiles (looks sleek even outside downloaded zones!)
     this.drawSubtleFallbackGrid(ctx, fracX, fracY);
 
-    // Draw native crisp dark street tiles around current position
-    const radius = state.live.driving ? 3 : 2;
-    const cullRadius = Math.max(W, H) * 1.12;
+    // Draw high-density Retina dark street tiles around current position
+    const maxReach = Math.hypot(Math.max(pivotX, W - pivotX), Math.max(pivotY, H - pivotY));
+    const radius = Math.min(6, Math.ceil(maxReach / drawTilePx) + 1);
+    const cullRadius = maxReach + drawTilePx * 0.9;
+
     for (let dx = -radius; dx <= radius; dx++) {
       for (let dy = -radius; dy <= radius; dy++) {
         const tx = cxTile + dx;
         const ty = cyTile + dy;
-        const drawX = dx * TILE_SIZE - fracX;
-        const drawY = dy * TILE_SIZE - fracY;
+        const drawX = dx * drawTilePx - fracX;
+        const drawY = dy * drawTilePx - fracY;
 
-        if (Math.hypot(drawX + TILE_SIZE * 0.5, drawY + TILE_SIZE * 0.5) > cullRadius) {
+        if (Math.hypot(drawX + drawTilePx * 0.5, drawY + drawTilePx * 0.5) > cullRadius) {
           continue;
         }
 
         const primaryTile = this.getTile(zoom, tx, ty);
         if (primaryTile && primaryTile.status === 'ok') {
-          ctx.drawImage(primaryTile.img, drawX, drawY, TILE_SIZE, TILE_SIZE);
+          ctx.drawImage(primaryTile.img, drawX, drawY, drawTilePx + 0.5, drawTilePx + 0.5);
         } else if (zoom > 14) {
           // Seamless offline parent-tile fallback (z16 -> z15 -> z14)
           const parentZ = zoom - 1;
@@ -348,8 +354,8 @@ export class AmbientMapController {
               TILE_SIZE / 2,
               drawX,
               drawY,
-              TILE_SIZE,
-              TILE_SIZE
+              drawTilePx + 0.5,
+              drawTilePx + 0.5
             );
           } else if (zoom === 16) {
             const gpTx = Math.floor(tx / 4);
@@ -366,8 +372,8 @@ export class AmbientMapController {
                 TILE_SIZE / 4,
                 drawX,
                 drawY,
-                TILE_SIZE,
-                TILE_SIZE
+                drawTilePx + 0.5,
+                drawTilePx + 0.5
               );
             }
           }
@@ -375,14 +381,14 @@ export class AmbientMapController {
       }
     }
 
-    // Draw soft fading blue trail behind the arrow (ultra-lightweight 2D strokes!)
+    // Draw soft fading blue trail behind the arrow (aligned to exact Retina tile scale!)
     if (this.trail.length >= 2) {
       const pts = [];
       for (let i = 0; i < this.trail.length; i++) {
         const pt = latLonToTileFloat(this.trail[i].lat, this.trail[i].lon, zoom);
         pts.push({
-          x: (pt.x - centerTile.x) * TILE_SIZE,
-          y: (pt.y - centerTile.y) * TILE_SIZE
+          x: (pt.x - centerTile.x) * drawTilePx,
+          y: (pt.y - centerTile.y) * drawTilePx
         });
       }
       pts.push({ x: 0, y: 0 });
@@ -466,12 +472,12 @@ export class AmbientMapController {
       }
     }
 
-    // Zoom 16 ultra-crisp close-up core (11x11 = 121 tiles, ~6.5 km x 6.5 km around home/center)
+    // Zoom 16 ultra-crisp Retina core (19x19 = 361 tiles, ~11 km x 11 km -> Villa Nueva / San Cristóbal / Periférico!)
     const c16 = latLonToTileFloat(lat, lon, 16);
     const x16 = Math.floor(c16.x);
     const y16 = Math.floor(c16.y);
-    for (let dx = -5; dx <= 5; dx++) {
-      for (let dy = -5; dy <= 5; dy++) {
+    for (let dx = -9; dx <= 9; dx++) {
+      for (let dy = -9; dy <= 9; dy++) {
         const u = tileUrl(16, x16 + dx, y16 + dy);
         if (u) urls.push(u);
       }
